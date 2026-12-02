@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SectionHeader from '../../components/molecules/SectionHeader'
 import { ADMIN_BASE_PATH } from '../../data/adminConfig'
-import { productCategories } from '../../data/products'
-import { getProducts } from '../../services/productService'
+import { getCategories, getProducts } from '../../services/productService'
+import type { Category, Product } from '../../types/product'
 import '../../styles/admin/adminDashboardPage.css'
 
 const currencyFormatter = new Intl.NumberFormat('es-CL', {
@@ -12,7 +13,26 @@ const currencyFormatter = new Intl.NumberFormat('es-CL', {
 })
 
 function AdminDashboardPage() {
-  const products = getProducts()
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    // Productos publicados = los activos que ve la tienda.
+    Promise.all([getProducts(), getCategories()])
+      .then(([productList, categoryList]) => {
+        if (!active) return
+        setProducts(productList)
+        setCategories(categoryList)
+      })
+      .catch(() => active && setError('No se pudieron cargar los indicadores.'))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const productCategories = categories.map((category) => category.nombre)
   const categoryCounts = productCategories.map((category) => ({
     name: category,
     count: products.filter((product) => product.categoria === category).length,
@@ -33,6 +53,10 @@ function AdminDashboardPage() {
         description="Una vista general del catálogo y accesos rápidos para administrar tu tienda."
         className="adminOverview__header"
       />
+
+      {error && (
+        <div className="alert alert-danger" role="alert">{error}</div>
+      )}
 
       <section className="adminOverview__metrics" aria-label="Indicadores del catálogo">
         <article className="adminOverview__metric">

@@ -7,11 +7,12 @@ import type { SelectOption } from '../atoms/Select'
 import Textarea from '../atoms/Textarea'
 import FormField from '../molecules/FormField'
 import ModalHeader from '../molecules/ModalHeader'
-import type { Product } from '../../types/product'
+import type { Product, ProductInput } from '../../types/product'
 import '../../styles/organisms/productForm.css'
 
 interface ProductFormValues {
   codigo: string
+  /** Id de la categoría, como texto para el <select>. */
   categoria: string
   nombre: string
   precio: string
@@ -19,7 +20,7 @@ interface ProductFormValues {
   imagen: string
 }
 
-type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
+export type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
 
 const emptyValues: ProductFormValues = {
   codigo: '',
@@ -35,7 +36,7 @@ function toValues(product: Product | null | undefined): ProductFormValues {
 
   return {
     codigo: product.codigo,
-    categoria: product.categoria,
+    categoria: String(product.categoriaId),
     nombre: product.nombre,
     precio: String(product.precio),
     descripcion: product.descripcion,
@@ -47,9 +48,12 @@ interface ProductFormProps {
   categories: SelectOption[]
   imageOptions: SelectOption[]
   existingCodes: string[]
-  onSubmit: (product: Product) => void
+  onSubmit: (product: ProductInput) => void
   onCancel: () => void
   product?: Product | null
+  /** Errores devueltos por el backend (por ejemplo, código duplicado). */
+  serverErrors?: ProductFormErrors
+  submitting?: boolean
 }
 
 /**
@@ -64,6 +68,8 @@ function ProductForm({
   onSubmit,
   onCancel,
   product = null,
+  serverErrors = {},
+  submitting = false,
 }: ProductFormProps) {
   const isEditing = product !== null
   const [values, setValues] = useState<ProductFormValues>(() =>
@@ -136,7 +142,7 @@ function ProductForm({
 
     onSubmit({
       codigo: cleaned.codigo.toUpperCase(),
-      categoria: cleaned.categoria,
+      categoriaId: Number(cleaned.categoria),
       nombre: cleaned.nombre,
       precio: Number(cleaned.precio),
       descripcion: cleaned.descripcion,
@@ -144,14 +150,23 @@ function ProductForm({
     })
   }
 
+  // Los errores locales tienen prioridad; los del backend se muestran al responder.
+  const visibleErrors: ProductFormErrors = { ...serverErrors, ...errors }
+
+  // Si el producto usa una imagen que no está en la lista, se ofrece igual.
+  const opcionesImagen =
+    product && !imageOptions.some((option) => option.value === product.imagen)
+      ? [{ value: product.imagen, label: 'Imagen actual' }, ...imageOptions]
+      : imageOptions
+
   const fieldProps = (name: keyof ProductFormValues) => ({
     id: `product-${name}`,
     name,
     value: values[name],
     onChange: handleChange,
-    hasError: Boolean(errors[name]),
-    'aria-invalid': Boolean(errors[name]),
-    'aria-describedby': errors[name] ? `product-${name}-error` : undefined,
+    hasError: Boolean(visibleErrors[name]),
+    'aria-invalid': Boolean(visibleErrors[name]),
+    'aria-describedby': visibleErrors[name] ? `product-${name}-error` : undefined,
   })
 
   const title = isEditing ? 'Editar producto' : 'Agregar producto'
@@ -163,14 +178,19 @@ function ProductForm({
 
       <form aria-label={title} noValidate onSubmit={handleSubmit}>
         <div className="productForm__grid">
-          <FormField id="product-codigo" label="Código" error={errors.codigo}>
-            <Input {...fieldProps('codigo')} placeholder="Ej: TC001" />
+          <FormField id="product-codigo" label="Código" error={visibleErrors.codigo}>
+            <Input
+              {...fieldProps('codigo')}
+              placeholder="Ej: TC001"
+              readOnly={isEditing}
+              title={isEditing ? 'El código de un producto no se puede modificar' : undefined}
+            />
           </FormField>
 
           <FormField
             id="product-categoria"
             label="Categoría"
-            error={errors.categoria}
+            error={visibleErrors.categoria}
           >
             <Select
               {...fieldProps('categoria')}
@@ -182,7 +202,7 @@ function ProductForm({
           <FormField
             id="product-nombre"
             label="Nombre del producto"
-            error={errors.nombre}
+            error={visibleErrors.nombre}
           >
             <Input
               {...fieldProps('nombre')}
@@ -193,7 +213,7 @@ function ProductForm({
           <FormField
             id="product-precio"
             label="Precio (CLP)"
-            error={errors.precio}
+            error={visibleErrors.precio}
           >
             <Input
               {...fieldProps('precio')}
@@ -207,7 +227,7 @@ function ProductForm({
           <FormField
             id="product-descripcion"
             label="Descripción"
-            error={errors.descripcion}
+            error={visibleErrors.descripcion}
             className="productForm__field--full"
           >
             <Textarea
@@ -220,19 +240,19 @@ function ProductForm({
           <FormField
             id="product-imagen"
             label="Imagen del producto"
-            error={errors.imagen}
+            error={visibleErrors.imagen}
             className="productForm__field--full"
           >
             <Select
               {...fieldProps('imagen')}
-              options={imageOptions}
+              options={opcionesImagen}
               placeholder="Seleccionar imagen"
             />
           </FormField>
         </div>
 
         <div className="productForm__actions">
-          <Button type="submit">{submitLabel}</Button>
+          <Button type="submit" disabled={submitting}>{submitLabel}</Button>
           <Button variant="cancel" onClick={onCancel}>
             Cancelar
           </Button>

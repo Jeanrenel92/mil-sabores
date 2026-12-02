@@ -1,27 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { images } from '../../assets/image'
 import Button from '../../components/atoms/Button'
 import type { SelectOption } from '../../components/atoms/Select'
 import SectionHeader from '../../components/molecules/SectionHeader'
 import ProductFilters from '../../components/organisms/ProductFilters'
-import ProductForm from '../../components/organisms/ProductForm'
+import ProductForm, { type ProductFormErrors } from '../../components/organisms/ProductForm'
 import ProductTable from '../../components/organisms/ProductTable'
-import { productCategories } from '../../data/products'
+import { ApiError } from '../../services/api'
 import {
-  addProduct,
+  createProduct,
   deleteProduct,
+  getCategories,
   getProducts,
   updateProduct,
 } from '../../services/productService'
-import type { Product } from '../../types/product'
+import type { Category, Product, ProductInput } from '../../types/product'
 import '../../styles/admin/catalogAdminPage.css'
 
 const nonProductImages = ['portal_blog', 'historia1', 'historia_blog', 'equipo']
-
-const categoryOptions: SelectOption[] = productCategories.map((category) => ({
-  value: category,
-  label: category,
-}))
 
 const imageOptions: SelectOption[] = Object.entries(images.productos)
   .filter(([key]) => !nonProductImages.includes(key))
@@ -30,12 +26,41 @@ const imageOptions: SelectOption[] = Object.entries(images.productos)
 const PAGE_SIZE = 10
 
 function CatalogAdminPage() {
-  const [products, setProducts] = useState<Product[]>(() => getProducts())
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [loading, setLoading] = useState(true)
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [serverErrors, setServerErrors] = useState<ProductFormErrors>({})
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    // El admin ve también los productos desactivados.
+    Promise.all([getProducts({ incluirInactivos: true }), getCategories()])
+      .then(([productList, categoryList]) => {
+        if (!active) return
+        setProducts(productList)
+        setCategories(categoryList)
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setNotice(error instanceof ApiError ? error.message : 'No se pudo cargar el catálogo.')
+        }
+      })
+      .finally(() => active && setLoading(false))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // El filtro trabaja con el nombre de la categoría; el formulario, con su id.
+  const filterOptions: SelectOption[] = categories.map((c) => ({ value: c.nombre, label: c.nombre }))
+  const formOptions: SelectOption[] = categories.map((c) => ({ value: String(c.id), label: c.nombre }))
 
   const text = search.trim().toLowerCase()
   const filteredProducts = products.filter((product) => {
@@ -61,37 +86,74 @@ function CatalogAdminPage() {
 
   const openNewForm = () => {
     setEditing(null)
+    setServerErrors({})
     setFormOpen(true)
   }
 
   const closeForm = () => {
     setEditing(null)
+    setServerErrors({})
     setFormOpen(false)
   }
 
   const handleEdit = (code: string) => {
     const product = products.find((item) => item.codigo === code) ?? null
     setEditing(product)
+    setServerErrors({})
     setFormOpen(product !== null)
   }
 
-  const handleDelete = (code: string) => {
+  const handleDelete = async (code: string) => {
     if (!window.confirm(`¿Eliminar el producto ${code}?`)) return
-    setProducts(deleteProduct(code))
+    setNotice('')
+    try {
+      const deactivated = await deleteProduct(code)
+      if (deactivated) {
+        // Tenía pedidos: el backend lo desactivó para no perder el historial.
+        setProducts((current) => current.map((p) => (p.codigo === code ? deactivated : p)))
+        setNotice(`El producto ${code} tiene pedidos, así que se desactivó en lugar de eliminarse.`)
+      } else {
+        setProducts((current) => current.filter((p) => p.codigo !== code))
+      }
+    } catch (error) {
+      setNotice(error instanceof ApiError ? error.message : 'No se pudo eliminar el producto.')
+    }
   }
 
-  const handleSubmit = (product: Product) => {
-    const updatedProducts = editing
-      ? updateProduct(editing.codigo, product)
-      : addProduct(product)
-    setProducts(updatedProducts)
-    if (!editing) {
-      // Quitar los filtros para que el producto nuevo quede visible en la última página.
-      setSearch('')
-      setCategory('')
-      setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
+  const handleSubmit = async (input: ProductInput) => {
+    setServerErrors({})
+    setSaving(true)
+    try {
+      if (editing) {
+        const updated = await updateProduct(editing.codigo, input)
+        setProducts((current) => current.map((p) => (p.codigo === editing.codigo ? updated : p)))
+      } else {
+        const created = await createProduct(input)
+        const updatedProducts = [...products, created]
+        setProducts(updatedProducts)
+        // Quitar los filtros para que el producto nuevo quede visible en la última página.
+        setSearch('')
+        setCategory('')
+        setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
+      }
+      closeForm()
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const fieldErrors: Record<string, string> = { ...error.errores }
+        // Dos campos se llaman distinto en la API y en el formulario.
+        if (fieldErrors.categoriaId) fieldErrors.categoria = fieldErrors.categoriaId
+        if (fieldErrors.imagenUrl) fieldErrors.imagen = fieldErrors.imagenUrl
+        setServerErrors(
+          Object.keys(fieldErrors).length > 0
+            ? (fieldErrors as ProductFormErrors)
+            : { codigo: error.message },
+        )
+      } else {
+        setServerErrors({ codigo: 'No se pudo guardar el producto.' })
+      }
+    } finally {
+      setSaving(false)
     }
-    closeForm()
   }
 
   return (
@@ -104,15 +166,21 @@ function CatalogAdminPage() {
           className="catalogAdminPage__header"
         />
 
+        {notice && (
+          <div className="alert alert-warning" role="status">{notice}</div>
+        )}
+
         {formOpen && (
           <ProductForm
             key={editing?.codigo ?? 'nuevo'}
             product={editing}
-            categories={categoryOptions}
+            categories={formOptions}
             imageOptions={imageOptions}
             existingCodes={products.map((product) => product.codigo)}
             onSubmit={handleSubmit}
             onCancel={closeForm}
+            serverErrors={serverErrors}
+            submitting={saving}
           />
         )}
 
@@ -127,7 +195,7 @@ function CatalogAdminPage() {
           <article className="catalogAdminPage__summaryCard">
             <span className="catalogAdminPage__summaryLabel">Categorías</span>
             <strong className="catalogAdminPage__summaryValue">
-              {productCategories.length}
+              {categories.length}
             </strong>
             <span className="catalogAdminPage__summaryDetail">
               Tipos de productos
@@ -164,7 +232,7 @@ function CatalogAdminPage() {
                   setCategory(value)
                   setPage(1)
                 }}
-                categories={categoryOptions}
+                categories={filterOptions}
               />
             </div>
             <div className="col-12 col-lg-auto">
@@ -174,6 +242,7 @@ function CatalogAdminPage() {
 
           <ProductTable
             products={visibleProducts}
+            emptyMessage={loading ? 'Cargando productos...' : undefined}
             onEdit={handleEdit}
             onDelete={handleDelete}
           />

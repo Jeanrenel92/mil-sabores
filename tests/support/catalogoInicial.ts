@@ -1,5 +1,5 @@
-import { images } from '../assets/image'
-import type { Product } from '../types/product'
+import { images } from '../../src/assets/image'
+import type { Product } from '../../src/types/product'
 
 const productImages = images.productos
 

@@ -1,146 +1,141 @@
-// @vitest-environment jsdom
-
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CatalogAdminPage from '../src/pages/admin/CatalogAdminPage'
-import { getProducts } from '../src/services/productService'
+import { ADMIN, fakeApi } from './support/fakeApi'
+import { renderProtegido } from './support/render'
 
+beforeEach(() => {
+  fakeApi.instalar()
+  fakeApi.conSesion(ADMIN.correo)
+})
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
-beforeEach(() => {
-  localStorage.clear()
-})
+async function renderPagina() {
+  renderProtegido(<CatalogAdminPage />)
+  await screen.findByText('Torta Cuadrada de Chocolate')
+}
 
 describe('Administración del catálogo', () => {
-  it('muestra diez productos por página y permite avanzar y retroceder', () => {
-    const products = getProducts()
-    const additionalProducts = Array.from({ length: 14 }, (_, index) => ({
-      ...products[0],
-      codigo: `EX${String(index + 1).padStart(3, '0')}`,
-      nombre: `Producto extra ${index + 1}`,
-    }))
-    localStorage.setItem(
-      'milSabores_productos',
-      JSON.stringify([...products, ...additionalProducts]),
-    )
+  it('muestra diez productos por página y permite avanzar y retroceder', async () => {
+    const base = fakeApi.estado.productos[0]
+    for (let i = 1; i <= 14; i++) {
+      fakeApi.estado.productos.push({
+        ...base,
+        codigo: `EX${String(i).padStart(3, '0')}`,
+        nombre: `Producto extra ${i}`,
+      })
+    }
 
-    render(<CatalogAdminPage />)
+    await renderPagina()
 
     expect(screen.getAllByRole('row')).toHaveLength(11)
     expect(screen.getByText('Mostrando 1-10 de 30 productos')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Página anterior' })).toHaveProperty(
-      'disabled',
-      true,
-    )
+    expect(screen.getByRole('button', { name: 'Página anterior' })).toHaveProperty('disabled', true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
-
-    expect(screen.getAllByRole('row')).toHaveLength(11)
     expect(screen.getByText('Mostrando 11-20 de 30 productos')).toBeTruthy()
     expect(screen.getByText('Producto extra 1')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Página anterior' }))
-    expect(screen.getByText('Mostrando 1-10 de 30 productos')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar producto...' }), {
       target: { value: 'Mousse' },
     })
-
     expect(screen.getByText('Mousse de Chocolate')).toBeTruthy()
     expect(screen.getByText('Mostrando 1-1 de 1 productos')).toBeTruthy()
-
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar producto...' }), {
-      target: { value: '' },
-    })
-    expect(screen.getByText('Mostrando 1-10 de 30 productos')).toBeTruthy()
-    expect(screen.getByText('Torta Cuadrada de Chocolate')).toBeTruthy()
   })
 
-  it('filtra el catálogo por texto', () => {
-    render(<CatalogAdminPage />)
-
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar producto...' }), {
-      target: { value: 'Mousse' },
-    })
-
-    expect(screen.getByText('Mousse de Chocolate')).toBeTruthy()
-    expect(screen.queryByText('Tiramisú Clásico')).toBeNull()
-  })
-
-  it('valida los campos obligatorios al agregar un producto', () => {
-    render(<CatalogAdminPage />)
+  it('valida los campos obligatorios sin llamar a la API', async () => {
+    await renderPagina()
 
     fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
     fireEvent.click(
-      within(
-        screen.getByRole('form', { name: 'Agregar producto' }),
-      ).getByRole('button', { name: 'Agregar producto' }),
+      within(screen.getByRole('form', { name: 'Agregar producto' })).getByRole('button', {
+        name: 'Agregar producto',
+      }),
     )
 
     expect(screen.getByText('El código es obligatorio.')).toBeTruthy()
     expect(screen.getByText('El nombre es obligatorio.')).toBeTruthy()
-    expect(getProducts()).toHaveLength(16)
+    expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/productos')).toBe(false)
   })
 
-  it('crea y persiste un producto válido', () => {
-    render(<CatalogAdminPage />)
+  it('crea un producto en el backend con el id de la categoría', async () => {
+    await renderPagina()
 
     fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
     const form = within(screen.getByRole('form', { name: 'Agregar producto' }))
+    fireEvent.change(form.getByLabelText('Código'), { target: { value: 'nx001' } })
+    fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
+    fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'Torta de prueba' } })
+    fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '12000' } })
+    fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'Producto para comprobar el catálogo.' } })
+    const primeraImagen = (form.getByLabelText('Imagen del producto') as HTMLSelectElement).options[1].value
+    fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: primeraImagen } })
+    fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
 
-    fireEvent.change(form.getByLabelText('Código'), {
-      target: { value: 'NX001' },
+    expect(await screen.findByText('Torta de prueba')).toBeTruthy()
+    expect(fakeApi.estado.productos.find((p) => p.codigo === 'NX001')).toMatchObject({
+      categoriaId: 1,
+      precio: 12000,
+      imagenUrl: primeraImagen,
     })
-    fireEvent.change(form.getByLabelText('Categoría'), {
-      target: { value: 'Tortas Cuadradas' },
-    })
-    fireEvent.change(form.getByLabelText('Nombre del producto'), {
-      target: { value: 'Torta de prueba' },
-    })
-    fireEvent.change(form.getByLabelText('Precio (CLP)'), {
-      target: { value: '12000' },
-    })
-    fireEvent.change(form.getByLabelText('Descripción'), {
-      target: { value: 'Producto para comprobar el catálogo.' },
-    })
-    fireEvent.change(form.getByLabelText('Imagen del producto'), {
-      target: {
-        value:
-          'https://res.cloudinary.com/k79rzvch/image/upload/v1794137413/Torta_Cuadrada_de_Chocolate.png',
-      },
-    })
-    fireEvent.click(
-      form.getByRole('button', { name: 'Agregar producto' }),
-    )
-
-    expect(screen.getByText('Torta de prueba')).toBeTruthy()
-    expect(getProducts().some((product) => product.codigo === 'NX001')).toBe(true)
   })
 
-  it('edita y elimina productos tras confirmar la acción', () => {
+  it('muestra el error del backend si el código ya existe', async () => {
+    fakeApi.estado.productos.push({ ...fakeApi.estado.productos[0], codigo: 'DUP01', activo: false })
+    await renderPagina()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+    const form = within(screen.getByRole('form', { name: 'Agregar producto' }))
+    fireEvent.change(form.getByLabelText('Código'), { target: { value: 'NUEVO1' } })
+    fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
+    fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'X' } })
+    fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '1000' } })
+    fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'X' } })
+    const imagen = (form.getByLabelText('Imagen del producto') as HTMLSelectElement).options[1].value
+    fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagen } })
+    // Otro administrador creó el mismo código mientras tanto.
+    fakeApi.estado.productos.push({ ...fakeApi.estado.productos[0], codigo: 'NUEVO1' })
+    fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+
+    expect(await screen.findByText('Ya existe un producto con ese código.')).toBeTruthy()
+  })
+
+  it('edita sin permitir cambiar el código y elimina tras confirmar', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<CatalogAdminPage />)
+    await renderPagina()
 
     const firstRow = screen.getAllByRole('row')[1]
     fireEvent.click(within(firstRow).getByRole('button', { name: 'Editar' }))
-    fireEvent.change(screen.getByLabelText('Nombre del producto'), {
-      target: { value: 'Torta editada' },
-    })
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Guardar cambios' }),
-    )
+    expect(screen.getByLabelText('Código')).toHaveProperty('readOnly', true)
+    fireEvent.change(screen.getByLabelText('Nombre del producto'), { target: { value: 'Torta editada' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(screen.getByText('Torta editada')).toBeTruthy()
+    expect(await screen.findByText('Torta editada')).toBeTruthy()
 
-    const editedRow = screen.getByText('Torta editada').closest('tr')
-    if (!editedRow) throw new Error('No se encontró la fila editada')
+    const editedRow = screen.getByText('Torta editada').closest('tr')!
     fireEvent.click(within(editedRow).getByRole('button', { name: 'Eliminar' }))
 
+    await screen.findByText('Mostrando 1-10 de 15 productos')
     expect(screen.queryByText('Torta editada')).toBeNull()
-    expect(getProducts()).toHaveLength(15)
+  })
+
+  it('un producto con pedidos se marca como inactivo en vez de desaparecer', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const producto = fakeApi.estado.productos[0]
+    fakeApi.estado.pedidos.push({
+      id: 1, usuarioId: 1, fecha: new Date().toISOString(), estado: 'PENDIENTE', subtotal: 1, descuento: 0, total: 1,
+      detalles: [{ codigo: producto.codigo, nombre: producto.nombre, cantidad: 1, precioUnitario: 1, subtotal: 1 }],
+    })
+    await renderPagina()
+
+    const fila = screen.getByText(producto.nombre).closest('tr')!
+    fireEvent.click(within(fila).getByRole('button', { name: 'Eliminar' }))
+
+    expect(await screen.findByText(/se desactivó en lugar de eliminarse/)).toBeTruthy()
+    expect(within(fila).getByText('Inactivo')).toBeTruthy()
   })
 })

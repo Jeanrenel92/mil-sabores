@@ -1,15 +1,15 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import Header from '../components/organisms/Header'
 import { ADMIN_BASE_PATH, adminHeaderLinks } from '../data/adminConfig'
-import { getSessionUser, logout } from '../services/authService'
+import { useAuth } from '../context/useAuth'
 import '../styles/admin/adminLayout.css'
 
 function AdminLayout() {
   const navigate = useNavigate()
-  const sessionUser = getSessionUser()
+  const { usuario: sessionUser, logout } = useAuth()
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/login', { replace: true })
   }
 

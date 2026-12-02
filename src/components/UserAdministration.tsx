@@ -1,4 +1,3 @@
-
 import {
   useState,
   useEffect,
@@ -9,14 +8,15 @@ import {
 import "../styles/admin/usuariosAdmin.css";
 
 import {
-  getUsers,
-  registerUser,
+  listUsers,
+  createUser,
   updateUser,
   deleteUser,
 } from "../services/userService";
 
-import type { User } from "../types/User";
-import { getSessionUser } from "../services/authService";
+import { ApiError } from "../services/api";
+import { useAuth } from "../context/useAuth";
+import type { User, UserInput } from "../types/User";
 import { regiones } from "../data/regiones";
 import {
   normalizarRUN,
@@ -52,8 +52,14 @@ const formularioInicial: FormularioAdmin = {
   tipoUsuario: "cliente",
 };
 
+function mensajeDeError(error: unknown, porDefecto: string): string {
+  return error instanceof ApiError ? error.message : porDefecto;
+}
+
 export default function UsuariosAdmin() {
+  const { usuario: sesion } = useAuth();
   const [usuarios, setUsuarios] = useState<User[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
 
@@ -65,13 +71,23 @@ export default function UsuariosAdmin() {
 
   const [errores, setErrores] = useState<ErroresAdmin>({});
   const [mensajeGlobal, setMensajeGlobal] = useState("");
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
-    cargarUsuarios();
+    let activo = true;
+    listUsers()
+      .then((lista) => activo && setUsuarios(lista))
+      .catch((error: unknown) =>
+        activo && setMensajeGlobal(mensajeDeError(error, "No se pudieron cargar los usuarios."))
+      )
+      .finally(() => activo && setCargando(false));
+    return () => {
+      activo = false;
+    };
   }, []);
 
-  function cargarUsuarios() {
-    setUsuarios(getUsers());
+  async function recargarUsuarios() {
+    setUsuarios(await listUsers());
   }
 
   const comunasDisponibles = formulario.region
@@ -86,7 +102,7 @@ export default function UsuariosAdmin() {
       usuario.nombre.toLowerCase().includes(termino) ||
       usuario.apellidos.toLowerCase().includes(termino) ||
       usuario.correo.toLowerCase().includes(termino) ||
-      usuario.tipoUsuario.toLowerCase().includes(termino)
+      usuario.rol.toLowerCase().includes(termino)
     );
   });
 
@@ -138,7 +154,7 @@ export default function UsuariosAdmin() {
       direccion: usuario.direccion ?? "",
       region: usuario.region ?? "",
       comuna: usuario.comuna ?? "",
-      tipoUsuario: usuario.tipoUsuario,
+      tipoUsuario: usuario.rol === "ADMIN" ? "admin" : "cliente",
     });
 
     setErrores({});
@@ -153,7 +169,7 @@ export default function UsuariosAdmin() {
     setErrores({});
   }
 
-  function manejarSubmit(event: FormEvent<HTMLFormElement>) {
+  async function manejarSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMensajeGlobal("");
 
@@ -164,67 +180,39 @@ export default function UsuariosAdmin() {
       return;
     }
 
-    const runLimpio = normalizarRUN(formulario.run);
-    const correoTrim = formulario.correo.trim();
-
     // Un administrador no puede quitarse a sí mismo el rol: perdería el acceso.
+    // (El backend también lo impide; aquí se avisa antes de enviar.)
     if (
       usuarioEditando &&
-      usuarioEditando.id === getSessionUser()?.id &&
+      usuarioEditando.id === sesion?.id &&
       formulario.tipoUsuario !== "admin"
     ) {
       setMensajeGlobal("No puedes quitarte el rol de administrador.");
       return;
     }
 
-    // Evitar RUN y correo duplicados.
-    const duplicado = usuarios.some((usuario) => {
-      if (
-        usuarioEditando &&
-        usuario.id === usuarioEditando.id
-      ) {
-        return false;
-      }
-
-      return (
-        normalizarRUN(usuario.run) === runLimpio ||
-        usuario.correo.toLowerCase() ===
-          correoTrim.toLowerCase()
-      );
-    });
-
-    if (duplicado) {
-      setMensajeGlobal(
-        "Ya existe un usuario registrado con este RUN o correo."
-      );
-      return;
-    }
-
-    const nuevoUsuario: User = {
-      id: usuarioEditando?.id ?? crypto.randomUUID(),
-      run: runLimpio,
+    const datos: UserInput = {
+      run: normalizarRUN(formulario.run),
       nombre: formulario.nombre.trim(),
       apellidos: formulario.apellidos.trim(),
-      correo: correoTrim,
-      contrasena:
-        formulario.contrasena ||
-        usuarioEditando?.contrasena ||
-        "",
+      correo: formulario.correo.trim(),
+      contrasena: formulario.contrasena,
       fechaNacimiento: formulario.fechaNacimiento,
       direccion: formulario.direccion.trim(),
       region: formulario.region,
       comuna: formulario.comuna,
-      tipoUsuario: formulario.tipoUsuario,
+      rol: formulario.tipoUsuario === "admin" ? "ADMIN" : "CLIENTE",
     };
 
+    setGuardando(true);
     try {
       if (usuarioEditando) {
-        updateUser(nuevoUsuario);
+        await updateUser(usuarioEditando.id, datos);
       } else {
-        registerUser(nuevoUsuario);
+        await createUser(datos);
       }
 
-      cargarUsuarios();
+      await recargarUsuarios();
 
       setMensajeGlobal(
         usuarioEditando
@@ -233,15 +221,24 @@ export default function UsuariosAdmin() {
       );
 
       cerrarFormulario();
-    } catch {
-      setMensajeGlobal(
-        "No fue posible guardar el usuario. Comprueba los datos."
-      );
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setErrores(error.errores as ErroresAdmin);
+        setMensajeGlobal(
+          error.status === 409 && Object.keys(error.errores).length > 0
+            ? "Ya existe un usuario registrado con este RUN o correo."
+            : error.message
+        );
+      } else {
+        setMensajeGlobal("No fue posible guardar el usuario. Comprueba los datos.");
+      }
+    } finally {
+      setGuardando(false);
     }
   }
 
-  function eliminar(id: string, nombre: string) {
-    if (id === getSessionUser()?.id) {
+  async function eliminar(id: number, nombre: string) {
+    if (id === sesion?.id) {
       setMensajeGlobal("No puedes eliminar tu propia cuenta.");
       return;
     }
@@ -251,9 +248,13 @@ export default function UsuariosAdmin() {
         `¿Seguro que deseas eliminar la cuenta de ${nombre}?`
       )
     ) {
-      deleteUser(id);
-      cargarUsuarios();
-      setMensajeGlobal("Usuario eliminado correctamente.");
+      try {
+        await deleteUser(id);
+        await recargarUsuarios();
+        setMensajeGlobal("Usuario eliminado correctamente.");
+      } catch (error) {
+        setMensajeGlobal(mensajeDeError(error, "No se pudo eliminar el usuario."));
+      }
     }
   }
 
@@ -539,6 +540,7 @@ export default function UsuariosAdmin() {
                     <button
                       type="submit"
                       className="btn-guardar-usuario"
+                      disabled={guardando}
                     >
                       {usuarioEditando
                         ? "Guardar cambios"
@@ -577,7 +579,7 @@ export default function UsuariosAdmin() {
                         colSpan={5}
                         style={{ textAlign: "center" }}
                       >
-                        No se encontraron usuarios.
+                        {cargando ? "Cargando usuarios..." : "No se encontraron usuarios."}
                       </td>
                     </tr>
                   ) : (
@@ -592,7 +594,7 @@ export default function UsuariosAdmin() {
                         <td>{usuario.correo}</td>
 
                         <td>
-                          {usuario.tipoUsuario === "admin"
+                          {usuario.rol === "ADMIN"
                             ? "Administrador"
                             : "Cliente"}
                         </td>

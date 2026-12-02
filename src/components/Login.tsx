@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_BASE_PATH } from "../data/adminConfig";
-import { login } from "../services/authService";
+import { useAuth } from "../context/useAuth";
+import { ApiError } from "../services/api";
 import {
   correoValido,
   MENSAJE_DOMINIO,
@@ -12,6 +13,7 @@ import "../styles/client/login.css";
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login } = useAuth();
   const destinoSolicitado = (location.state as { from?: string } | null)?.from;
 
   const [correo, setCorreo] = useState("");
@@ -20,8 +22,9 @@ function Login() {
   const [errorCorreo, setErrorCorreo] = useState("");
   const [errorContrasena, setErrorContrasena] = useState("");
   const [mensajeLogin, setMensajeLogin] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setErrorCorreo("");
@@ -52,22 +55,22 @@ function Login() {
 
     if (!valido) return;
 
-    // 3. Comprobar credenciales y guardar la sesión
-    const usuario = login(correoIngresado, contrasena);
+    // 3. El backend comprueba las credenciales y abre la sesión
+    setEnviando(true);
+    try {
+      const usuario = await login(correoIngresado, contrasena);
 
-    if (!usuario) {
-      setMensajeLogin("Correo o contraseña incorrectos.");
-      return;
-    }
-
-    // 4. Redirigir según el rol
-    if (usuario.tipoUsuario === "admin") {
-      const destino = destinoSolicitado?.startsWith(ADMIN_BASE_PATH)
-        ? destinoSolicitado
-        : ADMIN_BASE_PATH;
+      // 4. Redirigir: a la página que pidió (si su rol la permite) o según el rol
+      const esAdmin = usuario.rol === "ADMIN";
+      const puedeIrAlDestino =
+        destinoSolicitado && (esAdmin || !destinoSolicitado.startsWith(ADMIN_BASE_PATH));
+      const destino = puedeIrAlDestino ? destinoSolicitado : esAdmin ? ADMIN_BASE_PATH : "/";
       navigate(destino, { replace: true });
-    } else {
-      navigate("/", { replace: true });
+    } catch (error) {
+      setMensajeLogin(
+        error instanceof ApiError ? error.message : "No se pudo iniciar sesión."
+      );
+      setEnviando(false);
     }
   };
 
@@ -120,7 +123,9 @@ function Login() {
             {mensajeLogin}
           </span>
 
-          <button type="submit">Iniciar sesión</button>
+          <button type="submit" disabled={enviando}>
+            {enviando ? "Ingresando..." : "Iniciar sesión"}
+          </button>
         </form>
 
         <div className="crear-cuenta">

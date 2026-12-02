@@ -1,33 +1,30 @@
-import { Link, useNavigate } from 'react-router-dom';
-import Button from '../../components/atoms/Button';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HeroHome } from '../../components/organisms/HeroHome';
 import { PromoVideo } from '../../components/organisms/PromoVideo';
 import { Benefits } from '../../components/organisms/Benefits';
 import { CallToAction } from '../../components/organisms/CallToAction';
 import { ProductCard } from '../../components/molecules/ProductCard';
 import { getProducts } from '../../services/productService';
+import type { Product } from '../../types/product';
 
 const Home = () => {
-    const navigate = useNavigate();
-    const productosDestacados = getProducts().slice(0, 3);
+    const [productosDestacados, setProductosDestacados] = useState<Product[]>([]);
 
-    const manejarAgregarCarrito = (codigo: string) => {
-        console.log("Agregando al carrito el producto:", codigo);
-    };
+    useEffect(() => {
+        let activo = true;
+        getProducts()
+            .then((lista) => activo && setProductosDestacados(lista.slice(0, 3)))
+            .catch(() => {
+                // Si la API no responde, la portada se muestra sin destacados.
+            });
+        return () => {
+            activo = false;
+        };
+    }, []);
 
     return (
         <div className="home-page">
-            <section>
-                <div className="container d-flex justify-content-end my-3">
-                    <div className="header__actions">
-                        <Button variant="pink" onClick={() => navigate('/login')}>
-                            Iniciar sesión
-                        </Button>
-                        <Button onClick={() => navigate('/registro')}>Registrarse</Button>
-                    </div>
-                </div>
-            </section>
-
             <HeroHome />
             <PromoVideo />
             <Benefits />
@@ -44,7 +41,7 @@ const Home = () => {
                             <ProductCard 
                                 producto={producto} 
                                 mostrarBotones={false}
-                                onAgregar={manejarAgregarCarrito} 
+                                onAgregar={() => {}}
                             />
                         </div>
                     ))}

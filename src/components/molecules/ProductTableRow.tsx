@@ -35,7 +35,14 @@ function ProductTableRow({
         <span className="productTableRow__code">{product.codigo}</span>
       </td>
       <td className="productTableRow__cell">{product.categoria}</td>
-      <td className="productTableRow__cell">{product.nombre}</td>
+      <td className="productTableRow__cell">
+        {product.nombre}
+        {!product.activo && (
+          <span className="badge bg-secondary ms-2" title="No se muestra en la tienda">
+            Inactivo
+          </span>
+        )}
+      </td>
       <td className="productTableRow__cell">
         <span className="productTableRow__price">
           {priceFormatter.format(product.precio)}

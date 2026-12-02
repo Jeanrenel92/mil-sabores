@@ -9,7 +9,8 @@ import Register from '../components/Register'
 import ClientLayout from '../templates/ClientLayout'
 import CatalogPage from '../pages/client/CatalogPage'
 import CartPage from '../pages/client/CartPage'
-
+import MyOrdersPage from '../pages/client/MyOrdersPage'
+import RequireAuth from './RequireAuth'
 
 function ClientRoutes() {
   return (
@@ -24,6 +25,14 @@ function ClientRoutes() {
         <Route path="/carrito" element={<CartPage />} />
         <Route path="login" element={<Login />} />
         <Route path="registro" element={<Register />} />
+        <Route
+          path="mis-pedidos"
+          element={
+            <RequireAuth>
+              <MyOrdersPage />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

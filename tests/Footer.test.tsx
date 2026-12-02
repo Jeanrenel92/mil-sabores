@@ -1,25 +1,24 @@
-// @vitest-environment jsdom
-
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientRoutes from '../src/routes/ClientRoutes'
+import { fakeApi } from './support/fakeApi'
+import { renderConSesion } from './support/render'
 
-afterEach(cleanup)
+beforeEach(() => fakeApi.instalar())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('Footer', () => {
-  it('navega a las páginas de los enlaces rápidos', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <ClientRoutes />
-      </MemoryRouter>,
-    )
+  it('navega a las páginas de los enlaces rápidos', async () => {
+    renderConSesion(<ClientRoutes />)
 
     const getFooter = () => within(screen.getByRole('contentinfo'))
 
     fireEvent.click(getFooter().getByRole('link', { name: 'Productos' }))
     expect(
-      screen.getByRole('heading', { name: 'Nuestro Catálogo' }),
+      await screen.findByRole('heading', { name: 'Nuestro Catálogo' }),
     ).toBeTruthy()
 
     fireEvent.click(getFooter().getByRole('link', { name: 'Sobre nosotros' }))
@@ -35,11 +34,7 @@ describe('Footer', () => {
   })
 
   it('conecta las redes con búsquedas de Mil Sabores en una pestaña nueva', () => {
-    render(
-      <MemoryRouter>
-        <ClientRoutes />
-      </MemoryRouter>,
-    )
+    renderConSesion(<ClientRoutes />)
 
     const footer = within(screen.getByRole('contentinfo'))
 

@@ -1,32 +1,31 @@
-import type { User } from '../types/User'
-import { getUserByEmail, getUserById } from './userService'
+import type { AuthResponse, RegistroInput, User } from '../types/User'
+import { apiRequest, renewSession, setAccessToken } from './api'
 
-const SESSION_KEY = 'milSabores_sesion'
+/** Inicia sesión: el backend devuelve el access token y deja el refresh token en una cookie HttpOnly. */
+export async function login(correo: string, contrasena: string): Promise<User> {
+  const sesion = await apiRequest<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: { correo, contrasena },
+    retryOn401: false,
+  })
+  setAccessToken(sesion.accessToken)
+  return sesion.usuario
+}
 
-/** Devuelve el usuario con sesión iniciada, o `null` si no hay sesión válida. */
-export function getSessionUser(): User | null {
-  const userId = localStorage.getItem(SESSION_KEY)
-  if (!userId) return null
+/** Recupera la sesión al recargar la página usando la cookie de refresh. */
+export async function restoreSession(): Promise<User | null> {
+  const sesion = await renewSession()
+  return sesion?.usuario ?? null
+}
 
-  const user = getUserById(userId)
-  if (!user) {
-    // El usuario fue eliminado: la sesión ya no es válida.
-    localStorage.removeItem(SESSION_KEY)
-    return null
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest<void>('/api/auth/logout', { method: 'POST', retryOn401: false })
+  } finally {
+    setAccessToken(null)
   }
-
-  return user
 }
 
-/** Comprueba las credenciales y guarda la sesión. Devuelve el usuario o `null`. */
-export function login(correo: string, contrasena: string): User | null {
-  const user = getUserByEmail(correo)
-  if (!user || user.contrasena !== contrasena) return null
-
-  localStorage.setItem(SESSION_KEY, user.id)
-  return user
-}
-
-export function logout(): void {
-  localStorage.removeItem(SESSION_KEY)
+export function register(datos: RegistroInput): Promise<User> {
+  return apiRequest<User>('/api/auth/register', { method: 'POST', body: datos, retryOn401: false })
 }

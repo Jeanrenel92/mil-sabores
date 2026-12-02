@@ -7,6 +7,7 @@ import {
   footerContactLines,
 } from '../data/siteConfig'
 import CartPreview from '../components/organisms/CartPreview'
+import SessionActions from '../components/organisms/SessionActions'
 import { CartProvider } from '../context/CartProvider'
 
 function ClientLayout() {
@@ -15,6 +16,7 @@ function ClientLayout() {
       <Header
         logoText="Mil Sabores"
         links={clientHeaderLinks}
+        actions={<SessionActions />}
       />
       <CartPreview />
 

@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import Register from '../src/components/Register'
-import { getUserByEmail } from '../src/services/userService'
+import { fakeApi } from './support/fakeApi'
 
-afterEach(cleanup)
-
-beforeEach(() => {
-  localStorage.clear()
+beforeEach(() => fakeApi.instalar())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
 })
 
 function renderRegister() {
@@ -44,8 +44,10 @@ function enviar() {
   fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }))
 }
 
+const registrados = () => fakeApi.estado.usuarios.filter((u) => u.rol === 'CLIENTE')
+
 describe('Registro de clientes', () => {
-  it('muestra los errores de los campos obligatorios', () => {
+  it('muestra los errores de los campos obligatorios sin llamar al backend', () => {
     renderRegister()
     enviar()
 
@@ -54,6 +56,7 @@ describe('Registro de clientes', () => {
     expect(screen.getByText('La contraseña es obligatoria.')).toBeTruthy()
     expect(screen.getByText('La fecha de nacimiento es obligatoria.')).toBeTruthy()
     expect(screen.getByText('La dirección es obligatoria.')).toBeTruthy()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('rechaza un RUN con dígito verificador incorrecto', () => {
@@ -62,51 +65,43 @@ describe('Registro de clientes', () => {
     enviar()
 
     expect(screen.getByText('El RUN no es válido.')).toBeTruthy()
-    expect(getUserByEmail('ana@gmail.com')).toBeUndefined()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('rechaza contraseñas que luego no permitirían iniciar sesión', () => {
     renderRegister()
     completar({ Contraseña: 'ab' })
     enviar()
-    expect(
-      screen.getByText('La contraseña debe tener entre 4 y 10 caracteres.'),
-    ).toBeTruthy()
+    expect(screen.getByText('La contraseña debe tener entre 4 y 10 caracteres.')).toBeTruthy()
 
     completar({ Contraseña: ' abcd' })
     enviar()
-    expect(
-      screen.getByText('La contraseña no puede empezar ni terminar con espacios.'),
-    ).toBeTruthy()
-
-    expect(getUserByEmail('ana@gmail.com')).toBeUndefined()
+    expect(screen.getByText('La contraseña no puede empezar ni terminar con espacios.')).toBeTruthy()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('crea la cuenta con el RUN normalizado y una contraseña válida para el login', () => {
+  it('crea la cuenta en el backend con el RUN normalizado', async () => {
     renderRegister()
     completar()
     enviar()
 
-    expect(screen.getByText(/¡Cuenta creada exitosamente!/)).toBeTruthy()
-
-    const usuario = getUserByEmail('ana@gmail.com')
-    expect(usuario?.run).toBe('190110222')
-    expect(usuario?.tipoUsuario).toBe('cliente')
-    expect(usuario?.comuna).toBe('Santiago')
-    expect(usuario?.contrasena).toBe('clave1')
+    expect(await screen.findByText(/¡Cuenta creada exitosamente!/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Inicia sesión' })).toBeTruthy()
+    expect(registrados()).toEqual([
+      expect.objectContaining({ run: '190110222', correo: 'ana@gmail.com', comuna: 'Santiago' }),
+    ])
   })
 
-  it('no permite registrar dos veces el mismo correo o RUN', () => {
+  it('muestra el error del backend si el correo o el RUN ya existen', async () => {
+    fakeApi.agregarCliente({ correo: 'ana@gmail.com', run: '111111112' })
     renderRegister()
     completar()
     enviar()
 
-    completar({ 'Correo electrónico': 'otra@gmail.com' })
-    enviar()
-
     expect(
-      screen.getByText('Ya existe una cuenta registrada con este RUN o correo.'),
+      await screen.findByText('Ya existe una cuenta registrada con este RUN o correo.'),
     ).toBeTruthy()
-    expect(getUserByEmail('otra@gmail.com')).toBeUndefined()
+    expect(screen.getByText('Ya existe un usuario registrado con este correo.')).toBeTruthy()
+    expect(registrados()).toHaveLength(1)
   })
 })

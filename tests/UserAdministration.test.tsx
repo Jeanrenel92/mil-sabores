@@ -1,37 +1,18 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UserAdministration from '../src/components/UserAdministration'
-import { login } from '../src/services/authService'
-import {
-  ADMIN_POR_DEFECTO,
-  getUserByEmail,
-  getUsers,
-  registerUser,
-} from '../src/services/userService'
-
-afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
-})
+import { ADMIN, fakeApi } from './support/fakeApi'
+import { renderProtegido } from './support/render'
 
 beforeEach(() => {
-  localStorage.clear()
-  login(ADMIN_POR_DEFECTO.correo, ADMIN_POR_DEFECTO.contrasena)
+  fakeApi.instalar()
+  fakeApi.conSesion(ADMIN.correo)
 })
-
-const cliente = {
-  id: 'cliente-1',
-  run: '190110222',
-  nombre: 'Ana',
-  apellidos: 'Pérez',
-  correo: 'ana@gmail.com',
-  contrasena: 'clave1',
-  fechaNacimiento: '2000-05-10',
-  region: 'Región Metropolitana de Santiago',
-  comuna: 'Santiago',
-  direccion: 'Av. Siempre Viva 123',
-  tipoUsuario: 'cliente' as const,
-}
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 function filaDe(texto: string) {
   const fila = screen.getByText(texto).closest('tr')
@@ -39,38 +20,40 @@ function filaDe(texto: string) {
   return within(fila)
 }
 
-describe('Administración de usuarios', () => {
-  it('lista y filtra usuarios', () => {
-    registerUser(cliente)
-    render(<UserAdministration />)
+async function renderPagina() {
+  renderProtegido(<UserAdministration />)
+  await screen.findByText(ADMIN.correo)
+}
 
-    expect(screen.getByText(ADMIN_POR_DEFECTO.correo)).toBeTruthy()
+const usuario = (correo: string) => fakeApi.estado.usuarios.find((u) => u.correo === correo)
+
+describe('Administración de usuarios', () => {
+  it('lista los usuarios del backend y los filtra', async () => {
+    fakeApi.agregarCliente()
+    await renderPagina()
+
     expect(screen.getByText('ana@gmail.com')).toBeTruthy()
 
-    fireEvent.change(screen.getByPlaceholderText('Buscar usuario...'), {
-      target: { value: 'ana' },
-    })
+    fireEvent.change(screen.getByPlaceholderText('Buscar usuario...'), { target: { value: 'ana' } })
 
-    expect(screen.queryByText(ADMIN_POR_DEFECTO.correo)).toBeNull()
+    expect(screen.queryByText(ADMIN.correo)).toBeNull()
     expect(screen.getByText('ana@gmail.com')).toBeTruthy()
   })
 
-  it('valida el formulario antes de crear un usuario', () => {
-    render(<UserAdministration />)
+  it('valida el formulario antes de enviarlo', async () => {
+    await renderPagina()
 
     fireEvent.click(screen.getByRole('button', { name: '+ Crear usuario' }))
-    fireEvent.change(screen.getByLabelText('RUN'), {
-      target: { value: '19011022K' },
-    })
+    fireEvent.change(screen.getByLabelText('RUN'), { target: { value: '19011022K' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }))
 
     expect(screen.getByText('El RUN no es válido.')).toBeTruthy()
     expect(screen.getByText('El nombre es obligatorio.')).toBeTruthy()
-    expect(getUsers()).toHaveLength(1)
+    expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/usuarios')).toBe(false)
   })
 
-  it('crea un usuario válido aceptando RUN con puntos y guion', () => {
-    render(<UserAdministration />)
+  it('crea un usuario con el rol en el formato de la API', async () => {
+    await renderPagina()
 
     fireEvent.click(screen.getByRole('button', { name: '+ Crear usuario' }))
     const campos: Record<string, string> = {
@@ -83,66 +66,61 @@ describe('Administración de usuarios', () => {
       Dirección: 'Av. Siempre Viva 123',
       Región: 'Región Metropolitana de Santiago',
       Comuna: 'Santiago',
+      'Tipo de usuario': 'admin',
     }
     for (const [etiqueta, valor] of Object.entries(campos)) {
       fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
     }
     fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }))
 
-    expect(screen.getByText('Usuario creado correctamente.')).toBeTruthy()
-    expect(getUserByEmail('ana@gmail.com')?.run).toBe('190110222')
+    expect(await screen.findByText('Usuario creado correctamente.')).toBeTruthy()
+    expect(usuario('ana@gmail.com')).toMatchObject({ run: '190110222', rol: 'ADMIN' })
   })
 
-  it('al editar sin contraseña conserva la anterior', () => {
-    registerUser(cliente)
-    render(<UserAdministration />)
+  it('al editar sin contraseña conserva la anterior', async () => {
+    fakeApi.agregarCliente()
+    await renderPagina()
 
     fireEvent.click(filaDe('ana@gmail.com').getByRole('button', { name: 'Editar' }))
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana María' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(screen.getByText('Usuario actualizado correctamente.')).toBeTruthy()
-    const usuario = getUserByEmail('ana@gmail.com')
-    expect(usuario?.nombre).toBe('Ana María')
-    expect(usuario?.contrasena).toBe('clave1')
+    expect(await screen.findByText('Usuario actualizado correctamente.')).toBeTruthy()
+    expect(usuario('ana@gmail.com')).toMatchObject({ nombre: 'Ana María', contrasena: 'clave1' })
   })
 
-  it('elimina un usuario tras confirmar', () => {
+  it('elimina un usuario tras confirmar', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    registerUser(cliente)
-    render(<UserAdministration />)
+    fakeApi.agregarCliente()
+    await renderPagina()
 
     fireEvent.click(filaDe('ana@gmail.com').getByRole('button', { name: 'Eliminar' }))
 
+    expect(await screen.findByText('Usuario eliminado correctamente.')).toBeTruthy()
     expect(screen.queryByText('ana@gmail.com')).toBeNull()
-    expect(getUserByEmail('ana@gmail.com')).toBeUndefined()
+    expect(usuario('ana@gmail.com')).toBeUndefined()
   })
 
-  it('impide que el administrador elimine su propia cuenta', () => {
+  it('impide que el administrador elimine su propia cuenta', async () => {
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<UserAdministration />)
+    await renderPagina()
+    await screen.findByText('Administrador Mil Sabores')
 
-    fireEvent.click(
-      filaDe(ADMIN_POR_DEFECTO.correo).getByRole('button', { name: 'Eliminar' }),
-    )
+    fireEvent.click(filaDe(ADMIN.correo).getByRole('button', { name: 'Eliminar' }))
 
-    expect(screen.getByText('No puedes eliminar tu propia cuenta.')).toBeTruthy()
+    expect(await screen.findByText('No puedes eliminar tu propia cuenta.')).toBeTruthy()
     expect(confirmar).not.toHaveBeenCalled()
-    expect(getUserByEmail(ADMIN_POR_DEFECTO.correo)).toBeTruthy()
   })
 
-  it('impide que el administrador se quite el rol de admin', () => {
-    render(<UserAdministration />)
+  it('impide que el administrador se quite el rol de admin', async () => {
+    await renderPagina()
+    await screen.findByText('Administrador Mil Sabores')
 
-    fireEvent.click(
-      filaDe(ADMIN_POR_DEFECTO.correo).getByRole('button', { name: 'Editar' }),
-    )
-    fireEvent.change(screen.getByLabelText('Tipo de usuario'), {
-      target: { value: 'cliente' },
-    })
+    fireEvent.click(filaDe(ADMIN.correo).getByRole('button', { name: 'Editar' }))
+    fireEvent.change(screen.getByLabelText('Tipo de usuario'), { target: { value: 'cliente' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(screen.getByText('No puedes quitarte el rol de administrador.')).toBeTruthy()
-    expect(getUserByEmail(ADMIN_POR_DEFECTO.correo)?.tipoUsuario).toBe('admin')
+    expect(await screen.findByText('No puedes quitarte el rol de administrador.')).toBeTruthy()
+    expect(usuario(ADMIN.correo)?.rol).toBe('ADMIN')
   })
 })

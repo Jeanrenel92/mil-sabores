@@ -2,8 +2,8 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import "../styles/client/registro.css";
 
-import { getUsers, registerUser } from "../services/userService";
-import type { User } from "../types/User";
+import { ApiError } from "../services/api";
+import { register } from "../services/authService";
 import { regiones } from "../data/regiones";
 import {
   normalizarRUN,
@@ -30,6 +30,7 @@ export default function Registro() {
   const [errores, setErrores] = useState<ErroresUsuario>({});
   const [mensajeRegistro, setMensajeRegistro] = useState("");
   const [registroExitoso, setRegistroExitoso] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   const comunasDisponibles = formulario.region
     ? regiones[formulario.region] ?? []
@@ -56,51 +57,47 @@ export default function Registro() {
     setRegistroExitoso(false);
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMensajeRegistro("");
     setRegistroExitoso(false);
 
+    // Validación en el navegador para avisar rápido; el backend vuelve a validar todo.
     const nuevosErrores = validarDatosUsuario(formulario, comunasDisponibles);
     setErrores(nuevosErrores);
 
     if (Object.keys(nuevosErrores).length > 0) return;
 
-    const runLimpio = normalizarRUN(formulario.run);
-    const correoTrim = formulario.correo.trim();
-
-    const duplicado = getUsers().some(
-      (usuario) =>
-        normalizarRUN(usuario.run) === runLimpio ||
-        usuario.correo.toLowerCase() === correoTrim.toLowerCase()
-    );
-
-    if (duplicado) {
-      setMensajeRegistro("Ya existe una cuenta registrada con este RUN o correo.");
-      return;
-    }
-
-    const nuevoUsuario: User = {
-      id: crypto.randomUUID(),
-      run: runLimpio,
-      nombre: formulario.nombre.trim(),
-      apellidos: formulario.apellidos.trim(),
-      correo: correoTrim,
-      contrasena: formulario.contrasena,
-      fechaNacimiento: formulario.fechaNacimiento,
-      direccion: formulario.direccion.trim(),
-      region: formulario.region,
-      comuna: formulario.comuna,
-      tipoUsuario: "cliente",
-    };
-
+    setEnviando(true);
     try {
-      registerUser(nuevoUsuario);
+      await register({
+        run: normalizarRUN(formulario.run),
+        nombre: formulario.nombre.trim(),
+        apellidos: formulario.apellidos.trim(),
+        correo: formulario.correo.trim(),
+        contrasena: formulario.contrasena,
+        fechaNacimiento: formulario.fechaNacimiento,
+        direccion: formulario.direccion.trim(),
+        region: formulario.region,
+        comuna: formulario.comuna,
+      });
       setFormulario(formularioInicial);
       setRegistroExitoso(true);
       setMensajeRegistro("¡Cuenta creada exitosamente!");
-    } catch {
-      setMensajeRegistro("Error al registrar el usuario.");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        // 409 = RUN o correo ya registrados; 400 = errores por campo.
+        setErrores(error.errores as ErroresUsuario);
+        setMensajeRegistro(
+          error.status === 409
+            ? "Ya existe una cuenta registrada con este RUN o correo."
+            : error.message
+        );
+      } else {
+        setMensajeRegistro("Error al registrar el usuario.");
+      }
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -265,7 +262,9 @@ export default function Registro() {
             )}
           </div>
 
-          <button type="submit">Registrarse</button>
+          <button type="submit" disabled={enviando}>
+            Registrarse
+          </button>
         </form>
       </section>
     </div>
