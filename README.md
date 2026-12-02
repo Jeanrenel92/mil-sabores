@@ -51,16 +51,39 @@ Las versiones y dependencias quedan registradas en `package.json` y `package-loc
 > mayuscula. En Windows, VS Code puede abrir la terminal en `c:\...` y Vitest falla
 > con `Cannot read properties of undefined (reading 'config')` si se ejecuta directo.
 
-### Acceso al panel de administracion
+### Conexion con el backend
 
-Las rutas `/admin/*` solo son accesibles con una sesion de tipo `admin`. La primera
-vez se crea automaticamente esta cuenta (cambia la contrasena desde *Usuarios*):
+El frontend consume la API REST del proyecto
+[`mil-sabores-backend`](https://github.com/Jeanrenel92/mil-sabores-backend) (Spring Boot).
+Para usar la tienda completa:
 
-- Correo: `admin@duoc.cl`
-- Contrasena: `admin123`
+1. Levantar el backend en `http://localhost:8080` (ver su README; sin MySQL:
+   `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`).
+2. En este proyecto: `npm run dev` y abrir `http://localhost:5173`.
 
-Los datos (usuarios, productos, carrito y sesion) se guardan en `localStorage`; para
-volver al estado inicial basta con borrar el almacenamiento del sitio en el navegador.
+Vite reenvia todas las peticiones `/api/...` al backend (`server.proxy` en `vite.config.ts`).
+Asi el navegador ve un solo origen y la cookie del refresh token funciona sin problemas de CORS.
+Para apuntar a otro servidor se puede definir `VITE_API_URL`.
+
+### Sesion y permisos
+
+- `src/services/api.ts` es el unico punto que habla con el backend: agrega
+  `Authorization: Bearer <token>`, envia la cookie (`credentials: 'include'`) y, ante un `401`,
+  renueva la sesion una vez con `/api/auth/refresh` y repite la peticion.
+- `AuthProvider` guarda el usuario y el access token **en memoria** (no en `localStorage`).
+  Al recargar la pagina pide `/api/auth/refresh`: si la cookie HttpOnly sigue vigente, la sesion se recupera.
+- `RequireAuth` protege las rutas: `/admin/*` solo para `ADMIN` y `/mis-pedidos` para cualquier
+  usuario con sesion. El encabezado muestra u oculta acciones segun el rol. La seguridad real la
+  aplica el backend (responde `401`/`403`).
+- El carrito sigue en `localStorage` hasta pagar; al pagar se crea un pedido en el backend, que
+  calcula precios, descuento y total.
+
+Cuenta administradora inicial (la crea el backend): `admin@duoc.cl` / `admin123`.
+
+### Pruebas
+
+Los tests no necesitan el backend: `tests/support/fakeApi.ts` reemplaza `fetch` por un backend en
+memoria que imita las rutas, los codigos HTTP y el formato de error de la API real.
 
 ## Estilos
 
