@@ -9,6 +9,18 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
+  // El frontend llama a /api/... y Vite lo reenvía al backend Spring Boot.
+  // Así ambos comparten origen y la cookie del refresh token funciona sin CORS.
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],
