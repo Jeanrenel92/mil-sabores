@@ -1,20 +1,34 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import Header from '../components/organisms/Header'
-import {
-  ADMIN_BASE_PATH,
-  ADMIN_EMAIL,
-  adminHeaderLinks,
-} from '../data/adminConfig'
+import { ADMIN_BASE_PATH, adminHeaderLinks } from '../data/adminConfig'
+import { getSessionUser, logout } from '../services/authService'
 import '../styles/admin/adminLayout.css'
 
 function AdminLayout() {
+  const navigate = useNavigate()
+  const sessionUser = getSessionUser()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <>
       <Header
         logoText="Mil Sabores · Admin"
         logoHref={ADMIN_BASE_PATH}
         links={[]}
-        accountEmail={ADMIN_EMAIL}
+        accountEmail={sessionUser?.correo ?? null}
+        actions={
+          <button
+            type="button"
+            className="btn btn-outline-danger btn-sm rounded-pill fw-bold"
+            onClick={handleLogout}
+          >
+            Cerrar sesión
+          </button>
+        }
       />
 
       <div className="adminDashboard">

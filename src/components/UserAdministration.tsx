@@ -16,7 +16,13 @@ import {
 } from "../services/userService";
 
 import type { User } from "../types/User";
+import { getSessionUser } from "../services/authService";
 import { regiones } from "../data/regiones";
+import {
+  normalizarRUN,
+  obtenerFechaActual,
+  validarDatosUsuario,
+} from "../utils/validaciones";
 
 type FormularioAdmin = {
   run: string;
@@ -33,12 +39,6 @@ type FormularioAdmin = {
 
 type ErroresAdmin = Partial<Record<keyof FormularioAdmin, string>>;
 
-const dominiosPermitidos = [
-  "@duoc.cl",
-  "@profesor.duoc.cl",
-  "@gmail.com",
-];
-
 const formularioInicial: FormularioAdmin = {
   run: "",
   contrasena: "",
@@ -51,61 +51,6 @@ const formularioInicial: FormularioAdmin = {
   comuna: "",
   tipoUsuario: "cliente",
 };
-
-function obtenerFechaActual(): string {
-  const fecha = new Date();
-  const anio = fecha.getFullYear();
-  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-  const dia = String(fecha.getDate()).padStart(2, "0");
-
-  return `${anio}-${mes}-${dia}`;
-}
-
-function normalizarRUN(run: string): string {
-  return run.replace(/[.-]/g, "").trim().toUpperCase();
-}
-
-function validarRUN(runOriginal: string): boolean {
-  const run = normalizarRUN(runOriginal);
-  const cuerpo = run.slice(0, -1);
-  const digitoIngresado = run.slice(-1);
-
-  if (!/^\d+[0-9K]$/.test(run)) return false;
-
-  let suma = 0;
-  let multiplicador = 2;
-
-  for (let i = cuerpo.length - 1; i >= 0; i--) {
-    suma += Number(cuerpo[i]) * multiplicador;
-    multiplicador++;
-
-    if (multiplicador > 7) {
-      multiplicador = 2;
-    }
-  }
-
-  const resultado = 11 - (suma % 11);
-
-  let digitoEsperado: string;
-
-  if (resultado === 11) {
-    digitoEsperado = "0";
-  } else if (resultado === 10) {
-    digitoEsperado = "K";
-  } else {
-    digitoEsperado = resultado.toString();
-  }
-
-  return digitoIngresado === digitoEsperado;
-}
-
-function correoValido(correo: string): boolean {
-  const correoMinuscula = correo.toLowerCase();
-
-  return dominiosPermitidos.some((dominio) =>
-    correoMinuscula.endsWith(dominio)
-  );
-}
 
 export default function UsuariosAdmin() {
   const [usuarios, setUsuarios] = useState<User[]>([]);
@@ -166,96 +111,10 @@ export default function UsuariosAdmin() {
   }
 
   function validarFormulario(): ErroresAdmin {
-    const nuevosErrores: ErroresAdmin = {};
-
-    const run = normalizarRUN(formulario.run);
-    const nombre = formulario.nombre.trim();
-    const apellidos = formulario.apellidos.trim();
-    const correo = formulario.correo.trim();
-    const contrasena = formulario.contrasena;
-    const fechaNacimiento = formulario.fechaNacimiento;
-    const direccion = formulario.direccion.trim();
-
-    if (!run) {
-      nuevosErrores.run = "El RUN es obligatorio.";
-    } else if (run.length < 7 || run.length > 9) {
-      nuevosErrores.run =
-        "El RUN debe tener entre 7 y 9 caracteres.";
-    } else if (!/^[0-9]+[0-9K]$/.test(run)) {
-      nuevosErrores.run =
-        "El RUN debe contener solo números y K.";
-    } else if (!validarRUN(run)) {
-      nuevosErrores.run = "El RUN no es válido.";
-    }
-
-    if (!nombre) {
-      nuevosErrores.nombre = "El nombre es obligatorio.";
-    } else if (nombre.length > 50) {
-      nuevosErrores.nombre =
-        "El nombre no puede superar los 50 caracteres.";
-    }
-
-    if (!apellidos) {
-      nuevosErrores.apellidos = "Los apellidos son obligatorios.";
-    } else if (apellidos.length > 100) {
-      nuevosErrores.apellidos =
-        "Los apellidos no pueden superar los 100 caracteres.";
-    }
-
-    if (!correo) {
-      nuevosErrores.correo = "El correo es obligatorio.";
-    } else if (correo.length > 100) {
-      nuevosErrores.correo =
-        "El correo no puede superar los 100 caracteres.";
-    } else if (!correoValido(correo)) {
-      nuevosErrores.correo =
-        "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com.";
-    }
-
     // En edición, una contraseña vacía conserva la anterior.
-    if (!usuarioEditando || contrasena) {
-      if (!contrasena) {
-        nuevosErrores.contrasena =
-          "La contraseña es obligatoria.";
-      } else if (
-        contrasena.length < 4 ||
-        contrasena.length > 10
-      ) {
-        nuevosErrores.contrasena =
-          "La contraseña debe tener entre 4 y 10 caracteres.";
-      }
-    }
-
-    if (!fechaNacimiento) {
-      nuevosErrores.fechaNacimiento =
-        "La fecha de nacimiento es obligatoria.";
-    } else if (fechaNacimiento > obtenerFechaActual()) {
-      nuevosErrores.fechaNacimiento =
-        "La fecha de nacimiento no puede ser futura.";
-    }
-
-    if (!formulario.region) {
-      nuevosErrores.region = "Debes seleccionar una región.";
-    }
-
-    if (!formulario.comuna) {
-      nuevosErrores.comuna = "Debes seleccionar una comuna.";
-    } else if (
-      !comunasDisponibles.includes(formulario.comuna)
-    ) {
-      nuevosErrores.comuna =
-        "La comuna no corresponde a la región seleccionada.";
-    }
-
-    if (!direccion) {
-      nuevosErrores.direccion =
-        "La dirección es obligatoria.";
-    } else if (direccion.length > 300) {
-      nuevosErrores.direccion =
-        "La dirección no puede superar los 300 caracteres.";
-    }
-
-    return nuevosErrores;
+    return validarDatosUsuario(formulario, comunasDisponibles, {
+      contrasenaOpcional: usuarioEditando !== null,
+    });
   }
 
   function abrirCrear() {
@@ -307,6 +166,16 @@ export default function UsuariosAdmin() {
 
     const runLimpio = normalizarRUN(formulario.run);
     const correoTrim = formulario.correo.trim();
+
+    // Un administrador no puede quitarse a sí mismo el rol: perdería el acceso.
+    if (
+      usuarioEditando &&
+      usuarioEditando.id === getSessionUser()?.id &&
+      formulario.tipoUsuario !== "admin"
+    ) {
+      setMensajeGlobal("No puedes quitarte el rol de administrador.");
+      return;
+    }
 
     // Evitar RUN y correo duplicados.
     const duplicado = usuarios.some((usuario) => {
@@ -372,6 +241,11 @@ export default function UsuariosAdmin() {
   }
 
   function eliminar(id: string, nombre: string) {
+    if (id === getSessionUser()?.id) {
+      setMensajeGlobal("No puedes eliminar tu propia cuenta.");
+      return;
+    }
+
     if (
       confirm(
         `¿Seguro que deseas eliminar la cuenta de ${nombre}?`
@@ -460,9 +334,8 @@ export default function UsuariosAdmin() {
                         name="run"
                         value={formulario.run}
                         onChange={manejarCambio}
-                        minLength={7}
-                        maxLength={9}
-                        placeholder="Ej: 19011022K"
+                        maxLength={12}
+                        placeholder="Ej: 19.011.022-2"
                       />
                       {errores.run && (
                         <span className="error">

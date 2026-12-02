@@ -1,24 +1,19 @@
-
-
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { getUserByEmail } from "../services/userService";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ADMIN_BASE_PATH } from "../data/adminConfig";
+import { login } from "../services/authService";
+import {
+  correoValido,
+  MENSAJE_DOMINIO,
+  validarContrasena,
+} from "../utils/validaciones";
 import "../styles/client/login.css";
-const dominiosPermitidos = [
-  "@duoc.cl",
-  "@profesor.duoc.cl",
-  "@gmail.com"
-];
-
-function correoValido(correo: string): boolean {
-  const correoMinuscula = correo.toLowerCase();
-
-  return dominiosPermitidos.some((dominio) =>
-    correoMinuscula.endsWith(dominio)
-  );
-}
 
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const destinoSolicitado = (location.state as { from?: string } | null)?.from;
+
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
 
@@ -26,24 +21,17 @@ function Login() {
   const [errorContrasena, setErrorContrasena] = useState("");
   const [mensajeLogin, setMensajeLogin] = useState("");
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Limpiar mensajes anteriores
     setErrorCorreo("");
     setErrorContrasena("");
     setMensajeLogin("");
 
-    // Obtener los valores ingresados
     const correoIngresado = correo.trim();
-    const contrasenaIngresada = contrasena.trim();
-
     let valido = true;
 
-    // ==========================================
-    // 1. VALIDAR CORREO
-    // ==========================================
-
+    // 1. Validar correo
     if (correoIngresado === "") {
       setErrorCorreo("El correo es obligatorio.");
       valido = false;
@@ -51,52 +39,36 @@ function Login() {
       setErrorCorreo("El correo no puede superar los 100 caracteres.");
       valido = false;
     } else if (!correoValido(correoIngresado)) {
-      setErrorCorreo(
-        "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com."
-      );
+      setErrorCorreo(MENSAJE_DOMINIO);
       valido = false;
     }
 
-    // ==========================================
-    // 2. VALIDAR CONTRASEÑA
-    // ==========================================
-
-    if (contrasenaIngresada === "") {
-      setErrorContrasena("La contraseña es obligatoria.");
-      valido = false;
-    } else if (
-      contrasenaIngresada.length < 4 ||
-      contrasenaIngresada.length > 10
-    ) {
-      setErrorContrasena(
-        "La contraseña debe tener entre 4 y 10 caracteres."
-      );
+    // 2. Validar contraseña (mismas reglas que el registro, sin recortar espacios)
+    const errorClave = validarContrasena(contrasena);
+    if (errorClave) {
+      setErrorContrasena(errorClave);
       valido = false;
     }
 
-    // Detener el inicio de sesión si hay errores
-    if (!valido) {
-      return;
-    }
+    if (!valido) return;
 
-    // ==========================================
-    // 3. BUSCAR USUARIO
-    // ==========================================
+    // 3. Comprobar credenciales y guardar la sesión
+    const usuario = login(correoIngresado, contrasena);
 
-    const usuario = getUserByEmail(correoIngresado);
-
-    if (!usuario || usuario.contrasena !== contrasenaIngresada) {
+    if (!usuario) {
       setMensajeLogin("Correo o contraseña incorrectos.");
       return;
     }
 
-    // ==========================================
-    // 4. INICIO DE SESIÓN CORRECTO
-    // ==========================================
-
-    setMensajeLogin("Inicio de sesión correcto.");
-
-    console.log("Usuario conectado:", usuario);
+    // 4. Redirigir según el rol
+    if (usuario.tipoUsuario === "admin") {
+      const destino = destinoSolicitado?.startsWith(ADMIN_BASE_PATH)
+        ? destinoSolicitado
+        : ADMIN_BASE_PATH;
+      navigate(destino, { replace: true });
+    } else {
+      navigate("/", { replace: true });
+    }
   };
 
   return (
@@ -106,7 +78,7 @@ function Login() {
 
         <p>Ingresa a tu cuenta de Pastelería 1000 Sabores</p>
 
-        <form id="loginForm" onSubmit={handleSubmit}>
+        <form id="loginForm" onSubmit={handleSubmit} noValidate>
           <div className="campo">
             <label htmlFor="correo">Correo electrónico</label>
 
@@ -144,7 +116,7 @@ function Login() {
             </span>
           </div>
 
-          <span className="error mensaje-login" id="mensajeLogin">
+          <span className="error mensaje-login" id="mensajeLogin" role="alert">
             {mensajeLogin}
           </span>
 
@@ -161,4 +133,3 @@ function Login() {
 }
 
 export default Login;
-
