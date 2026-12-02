@@ -85,7 +85,12 @@ function CatalogAdminPage() {
       ? updateProduct(editing.codigo, product)
       : addProduct(product)
     setProducts(updatedProducts)
-    if (!editing) setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
+    if (!editing) {
+      // Quitar los filtros para que el producto nuevo quede visible en la última página.
+      setSearch('')
+      setCategory('')
+      setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
+    }
     closeForm()
   }
 

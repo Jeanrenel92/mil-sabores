@@ -100,8 +100,10 @@ function ProductForm({
 
     if (cleaned.precio === '') {
       newErrors.precio = 'El precio es obligatorio.'
-    } else if (Number.isNaN(Number(cleaned.precio)) || Number(cleaned.precio) < 0) {
-      newErrors.precio = 'El precio no puede ser negativo.'
+    } else if (!/^\d+$/.test(cleaned.precio)) {
+      newErrors.precio = 'El precio debe ser un número entero en pesos, sin decimales.'
+    } else if (Number(cleaned.precio) <= 0) {
+      newErrors.precio = 'El precio debe ser mayor que 0.'
     }
 
     if (cleaned.descripcion === '') {
@@ -196,7 +198,8 @@ function ProductForm({
             <Input
               {...fieldProps('precio')}
               type="number"
-              min={0}
+              min={1}
+              step={1}
               placeholder="Ej: 45000"
             />
           </FormField>
