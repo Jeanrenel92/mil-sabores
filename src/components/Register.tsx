@@ -1,39 +1,35 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import "../styles/client/registro.css";
 
-import { getUserByEmail, registerUser } from "../services/userService";
+import { getUsers, registerUser } from "../services/userService";
 import type { User } from "../types/User";
 import { regiones } from "../data/regiones";
+import {
+  normalizarRUN,
+  obtenerFechaActual,
+  validarDatosUsuario,
+  type DatosUsuario,
+  type ErroresUsuario,
+} from "../utils/validaciones";
 
-const dominiosPermitidos = [
-  "@duoc.cl",
-  "@profesor.duoc.cl",
-  "@gmail.com",
-];
-
-function correoValido(correo: string): boolean {
-  const correoMinuscula = correo.toLowerCase();
-  return dominiosPermitidos.some((dominio) =>
-    correoMinuscula.endsWith(dominio)
-  );
-}
+const formularioInicial: DatosUsuario = {
+  run: "",
+  contrasena: "",
+  nombre: "",
+  apellidos: "",
+  correo: "",
+  fechaNacimiento: "",
+  direccion: "",
+  region: "",
+  comuna: "",
+};
 
 export default function Registro() {
-  const [formulario, setFormulario] = useState({
-    run: "",
-    contrasena: "",
-    nombre: "",
-    apellidos: "",
-    correo: "",
-    fechaNacimiento: "",
-    direccion: "",
-    region: "",
-    comuna: "",
-    tipoUsuario: "cliente" as const,
-  });
-
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [formulario, setFormulario] = useState<DatosUsuario>(formularioInicial);
+  const [errores, setErrores] = useState<ErroresUsuario>({});
   const [mensajeRegistro, setMensajeRegistro] = useState("");
+  const [registroExitoso, setRegistroExitoso] = useState(false);
 
   const comunasDisponibles = formulario.region
     ? regiones[formulario.region] ?? []
@@ -57,51 +53,51 @@ export default function Registro() {
     }));
 
     setMensajeRegistro("");
+    setRegistroExitoso(false);
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMensajeRegistro("");
+    setRegistroExitoso(false);
 
-    const nuevosErrores: Record<string, string> = {};
-
-    if (!formulario.run.trim()) {
-      nuevosErrores.run = "El RUN es obligatorio.";
-    }
-    if (!formulario.nombre.trim()) {
-      nuevosErrores.nombre = "El nombre es obligatorio.";
-    }
-    
-    // Validación del correo usando dominiosPermitidos
-    const correoTrim = formulario.correo.trim();
-    if (!correoTrim) {
-      nuevosErrores.correo = "El correo es obligatorio.";
-    } else if (!correoValido(correoTrim)) {
-      nuevosErrores.correo = "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com.";
-    }
-
-    if (!formulario.contrasena) {
-      nuevosErrores.contrasena = "La contraseña es obligatoria.";
-    }
-
+    const nuevosErrores = validarDatosUsuario(formulario, comunasDisponibles);
     setErrores(nuevosErrores);
 
     if (Object.keys(nuevosErrores).length > 0) return;
 
-    const usuarioExistente = getUserByEmail(correoTrim);
-    if (usuarioExistente) {
-      setMensajeRegistro("Ya existe una cuenta registrada con este correo.");
+    const runLimpio = normalizarRUN(formulario.run);
+    const correoTrim = formulario.correo.trim();
+
+    const duplicado = getUsers().some(
+      (usuario) =>
+        normalizarRUN(usuario.run) === runLimpio ||
+        usuario.correo.toLowerCase() === correoTrim.toLowerCase()
+    );
+
+    if (duplicado) {
+      setMensajeRegistro("Ya existe una cuenta registrada con este RUN o correo.");
       return;
     }
 
     const nuevoUsuario: User = {
       id: crypto.randomUUID(),
-      ...formulario,
+      run: runLimpio,
+      nombre: formulario.nombre.trim(),
+      apellidos: formulario.apellidos.trim(),
       correo: correoTrim,
+      contrasena: formulario.contrasena,
+      fechaNacimiento: formulario.fechaNacimiento,
+      direccion: formulario.direccion.trim(),
+      region: formulario.region,
+      comuna: formulario.comuna,
+      tipoUsuario: "cliente",
     };
 
     try {
       registerUser(nuevoUsuario);
+      setFormulario(formularioInicial);
+      setRegistroExitoso(true);
       setMensajeRegistro("¡Cuenta creada exitosamente!");
     } catch {
       setMensajeRegistro("Error al registrar el usuario.");
@@ -117,6 +113,12 @@ export default function Registro() {
         {mensajeRegistro && (
           <div className="mensaje-global" role="status">
             {mensajeRegistro}
+            {registroExitoso && (
+              <>
+                {" "}
+                <Link to="/login">Inicia sesión</Link>
+              </>
+            )}
           </div>
         )}
 
@@ -129,7 +131,8 @@ export default function Registro() {
               name="run"
               value={formulario.run}
               onChange={manejarCambio}
-              placeholder="Ej: 19011022K"
+              maxLength={12}
+              placeholder="Ej: 19.011.022-2"
             />
             {errores.run && <span className="error">{errores.run}</span>}
           </div>
@@ -142,9 +145,26 @@ export default function Registro() {
               name="nombre"
               value={formulario.nombre}
               onChange={manejarCambio}
+              maxLength={50}
               placeholder="Tu nombre"
             />
             {errores.nombre && <span className="error">{errores.nombre}</span>}
+          </div>
+
+          <div className="campo">
+            <label htmlFor="apellidos">Apellidos</label>
+            <input
+              type="text"
+              id="apellidos"
+              name="apellidos"
+              value={formulario.apellidos}
+              onChange={manejarCambio}
+              maxLength={100}
+              placeholder="Tus apellidos"
+            />
+            {errores.apellidos && (
+              <span className="error">{errores.apellidos}</span>
+            )}
           </div>
 
           <div className="campo">
@@ -155,6 +175,7 @@ export default function Registro() {
               name="correo"
               value={formulario.correo}
               onChange={manejarCambio}
+              maxLength={100}
               placeholder="ejemplo@gmail.com"
             />
             {errores.correo && <span className="error">{errores.correo}</span>}
@@ -168,9 +189,27 @@ export default function Registro() {
               name="contrasena"
               value={formulario.contrasena}
               onChange={manejarCambio}
+              maxLength={10}
               placeholder="Entre 4 y 10 caracteres"
             />
-            {errores.contrasena && <span className="error">{errores.contrasena}</span>}
+            {errores.contrasena && (
+              <span className="error">{errores.contrasena}</span>
+            )}
+          </div>
+
+          <div className="campo">
+            <label htmlFor="fechaNacimiento">Fecha de nacimiento</label>
+            <input
+              type="date"
+              id="fechaNacimiento"
+              name="fechaNacimiento"
+              value={formulario.fechaNacimiento}
+              onChange={manejarCambio}
+              max={obtenerFechaActual()}
+            />
+            {errores.fechaNacimiento && (
+              <span className="error">{errores.fechaNacimiento}</span>
+            )}
           </div>
 
           <div className="campo">
@@ -188,6 +227,7 @@ export default function Registro() {
                 </option>
               ))}
             </select>
+            {errores.region && <span className="error">{errores.region}</span>}
           </div>
 
           <div className="campo">
@@ -206,6 +246,23 @@ export default function Registro() {
                 </option>
               ))}
             </select>
+            {errores.comuna && <span className="error">{errores.comuna}</span>}
+          </div>
+
+          <div className="campo">
+            <label htmlFor="direccion">Dirección</label>
+            <input
+              type="text"
+              id="direccion"
+              name="direccion"
+              value={formulario.direccion}
+              onChange={manejarCambio}
+              maxLength={300}
+              placeholder="Calle, número, depto."
+            />
+            {errores.direccion && (
+              <span className="error">{errores.direccion}</span>
+            )}
           </div>
 
           <button type="submit">Registrarse</button>
