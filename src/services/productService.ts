@@ -1,5 +1,6 @@
 import { initialProducts } from '../data/products'
 import type { Product } from '../types/product'
+import { leerJSON } from '../utils/storage'
 
 const STORAGE_KEY = 'milSabores_productos'
 
@@ -8,14 +9,18 @@ function saveProducts(products: Product[]): void {
 }
 
 export function getProducts(): Product[] {
-  const data = localStorage.getItem(STORAGE_KEY)
+  const data = leerJSON(STORAGE_KEY)
 
-  if (!data) {
+  if (!Array.isArray(data)) {
     saveProducts(initialProducts)
     return initialProducts
   }
 
-  return JSON.parse(data) as Product[]
+  return data as Product[]
+}
+
+export function getProductByCode(code: string): Product | undefined {
+  return getProducts().find((product) => product.codigo === code)
 }
 
 export function addProduct(product: Product): Product[] {

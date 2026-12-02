@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { ProductCard } from '../../components/molecules/ProductCard';
-import { initialProducts } from '../../data/products';
+import { getProducts } from '../../services/productService';
 import { useCart } from '../../context/useCart';
 import type { Product } from '../../types/product';
 
 const CatalogPage = () => {
     const { addProduct } = useCart();
+    // Se leen los productos guardados por el panel de administración.
+    const [productos] = useState<Product[]>(getProducts);
     // Estado para controlar qué producto se muestra en el modal
     const [productoSeleccionado, setProductoSeleccionado] = useState<Product | null>(null);
 
     const manejarAgregarCarrito = (codigo: string) => {
-        const producto = initialProducts.find((item) => item.codigo === codigo);
+        const producto = productos.find((item) => item.codigo === codigo);
         if (!producto) {
             throw new Error(`No se encontró el producto con código ${codigo}.`);
         }
@@ -26,12 +28,12 @@ const CatalogPage = () => {
     };
 
     return (
-        <main className="container my-5">
+        <section className="container my-5">
             <h2 className="text-center mb-4">Nuestro Catálogo</h2>
             
             {/* Contenedor de la grilla de productos */}
             <div className="row row-cols-1 row-cols-md-3 g-4 pb-5">
-                {initialProducts.map((producto) => (
+                {productos.map((producto) => (
                     <div className="col" key={producto.codigo}>
                         <ProductCard 
                             producto={producto} 
@@ -77,7 +79,7 @@ const CatalogPage = () => {
                     </div>
                 </div>
             )}
-        </main>
+        </section>
     );
 };
 

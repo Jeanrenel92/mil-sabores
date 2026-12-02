@@ -5,11 +5,11 @@ import { PromoVideo } from '../../components/organisms/PromoVideo';
 import { Benefits } from '../../components/organisms/Benefits';
 import { CallToAction } from '../../components/organisms/CallToAction';
 import { ProductCard } from '../../components/molecules/ProductCard';
-import { initialProducts } from '../../data/products'; 
+import { getProducts } from '../../services/productService';
 
 const Home = () => {
     const navigate = useNavigate();
-    const productosDestacados = initialProducts.slice(0, 3);
+    const productosDestacados = getProducts().slice(0, 3);
 
     const manejarAgregarCarrito = (codigo: string) => {
         console.log("Agregando al carrito el producto:", codigo);

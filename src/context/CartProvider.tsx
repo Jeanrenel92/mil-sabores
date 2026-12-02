@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { initialProducts } from '../data/products'
+import { getProducts } from '../services/productService'
 import type { Product } from '../types/product'
 import { CartContext, type CartItem } from './cartContext'
 
@@ -16,6 +16,7 @@ function readCart(): CartItem[] {
   if (!storedCart) return []
 
   try {
+    const productos = getProducts()
     const parsedCart: unknown = JSON.parse(storedCart)
     if (!Array.isArray(parsedCart)) {
       console.error('El contenido guardado del carrito no tiene un formato válido.')
@@ -29,7 +30,7 @@ function readCart(): CartItem[] {
         codigo?: unknown
         cantidad?: unknown
       }
-      const producto = initialProducts.find((item) => item.codigo === codigo)
+      const producto = productos.find((item) => item.codigo === codigo)
 
       if (
         !producto ||

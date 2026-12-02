@@ -18,7 +18,7 @@ const CartPage = () => {
     );
 
     return (
-        <main className="container my-5" style={{ minHeight: '50vh' }}>
+        <section className="container my-5" style={{ minHeight: '50vh' }}>
             <h2 className="mb-4 fw-bold text-center text-md-start">Tu Carrito de Compras</h2>
             
             <div className="row">
@@ -132,7 +132,7 @@ const CartPage = () => {
                     </section>
                 </div>
             )}
-        </main>
+        </section>
     );
 };
 
