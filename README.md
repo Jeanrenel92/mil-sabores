@@ -47,6 +47,21 @@ Las versiones y dependencias quedan registradas en `package.json` y `package-loc
 | `npm test -- --run` | Ejecuta todas las pruebas una vez. |
 | `npm run preview` | Previsualiza la compilacion de produccion. |
 
+> `npm test` usa `scripts/vitest.mjs`, que inicia Vitest con la letra de unidad en
+> mayuscula. En Windows, VS Code puede abrir la terminal en `c:\...` y Vitest falla
+> con `Cannot read properties of undefined (reading 'config')` si se ejecuta directo.
+
+### Acceso al panel de administracion
+
+Las rutas `/admin/*` solo son accesibles con una sesion de tipo `admin`. La primera
+vez se crea automaticamente esta cuenta (cambia la contrasena desde *Usuarios*):
+
+- Correo: `admin@duoc.cl`
+- Contrasena: `admin123`
+
+Los datos (usuarios, productos, carrito y sesion) se guardan en `localStorage`; para
+volver al estado inicial basta con borrar el almacenamiento del sitio en el navegador.
+
 ## Estilos
 
 El diseno combina la rejilla responsiva de Bootstrap con CSS propio:
