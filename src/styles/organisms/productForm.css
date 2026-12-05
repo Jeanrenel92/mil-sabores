@@ -17,6 +17,37 @@
     grid-column: 1 / -1;
 }
 
+.productForm__hint {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: var(--texto);
+    opacity: 0.8;
+}
+
+.productForm__preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 160px;
+    height: 160px;
+    margin-top: 12px;
+    padding: 8px;
+    border: 1px dashed var(--borde);
+    border-radius: 14px;
+}
+
+.productForm__previewImage {
+    width: 100%;
+    height: 100%;
+}
+
+.productForm__previewError {
+    margin: 0;
+    font-size: 0.85rem;
+    text-align: center;
+    color: var(--error);
+}
+
 .productForm__actions {
     display: flex;
     justify-content: flex-end;

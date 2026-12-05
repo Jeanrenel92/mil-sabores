@@ -19,6 +19,24 @@ async function renderPagina() {
   await screen.findByText('Torta Cuadrada de Chocolate')
 }
 
+/** Primera URL de la lista de imágenes sugeridas del formulario. */
+function imagenSugerida(): string {
+  const sugerencias = document.getElementById('product-imagen-sugerencias') as HTMLDataListElement
+  return sugerencias.options[0].value
+}
+
+/** Abre el formulario de alta y llena todo salvo la imagen. */
+function abrirFormularioCompleto() {
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+  const form = within(screen.getByRole('form', { name: 'Agregar producto' }))
+  fireEvent.change(form.getByLabelText('Código'), { target: { value: 'URL01' } })
+  fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
+  fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'Torta con imagen propia' } })
+  fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '15000' } })
+  fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'Producto con una URL de imagen escrita a mano.' } })
+  return form
+}
+
 describe('Administración del catálogo', () => {
   it('muestra diez productos por página y permite avanzar y retroceder', async () => {
     const base = fakeApi.estado.productos[0]
@@ -72,7 +90,7 @@ describe('Administración del catálogo', () => {
     fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'Torta de prueba' } })
     fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '12000' } })
     fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'Producto para comprobar el catálogo.' } })
-    const primeraImagen = (form.getByLabelText('Imagen del producto') as HTMLSelectElement).options[1].value
+    const primeraImagen = imagenSugerida()
     fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: primeraImagen } })
     fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
 
@@ -82,6 +100,44 @@ describe('Administración del catálogo', () => {
       precio: 12000,
       imagenUrl: primeraImagen,
     })
+  })
+
+  it('acepta una URL de imagen que no está en las sugerencias y muestra su vista previa', async () => {
+    await renderPagina()
+    const form = abrirFormularioCompleto()
+    const urlPropia = 'https://example.com/imagenes/torta-nueva.png'
+
+    fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: urlPropia } })
+    expect(form.getByAltText('Vista previa de la imagen del producto').getAttribute('src')).toBe(urlPropia)
+    fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+
+    expect(await screen.findByText('Torta con imagen propia')).toBeTruthy()
+    expect(fakeApi.estado.productos.find((p) => p.codigo === 'URL01')?.imagenUrl).toBe(urlPropia)
+  })
+
+  it('avisa si la vista previa no carga, sin impedir guardar', async () => {
+    await renderPagina()
+    const form = abrirFormularioCompleto()
+    const urlRota = 'https://example.com/no-existe.png'
+
+    fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: urlRota } })
+    fireEvent.error(form.getByAltText('Vista previa de la imagen del producto'))
+    expect(form.getByText(/No se pudo cargar la imagen/)).toBeTruthy()
+
+    fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+    expect(await screen.findByText('Torta con imagen propia')).toBeTruthy()
+  })
+
+  it('rechaza una imagen que no es una URL http(s) sin llamar a la API', async () => {
+    await renderPagina()
+    const form = abrirFormularioCompleto()
+
+    fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: 'C:\\fotos\\torta.png' } })
+    fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+
+    expect(form.getByText('La imagen debe ser una URL que empiece con http:// o https://.')).toBeTruthy()
+    expect(form.queryByAltText('Vista previa de la imagen del producto')).toBeNull()
+    expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/productos')).toBe(false)
   })
 
   it('muestra el error del backend si el código ya existe', async () => {
@@ -95,7 +151,7 @@ describe('Administración del catálogo', () => {
     fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'X' } })
     fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '1000' } })
     fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'X' } })
-    const imagen = (form.getByLabelText('Imagen del producto') as HTMLSelectElement).options[1].value
+    const imagen = imagenSugerida()
     fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagen } })
     // Otro administrador creó el mismo código mientras tanto.
     fakeApi.estado.productos.push({ ...fakeApi.estado.productos[0], codigo: 'NUEVO1' })

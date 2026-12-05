@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import Button from '../atoms/Button'
 import Input from '../atoms/Input'
+import Image from '../atoms/Image'
 import Select from '../atoms/Select'
 import type { SelectOption } from '../atoms/Select'
 import Textarea from '../atoms/Textarea'
@@ -21,6 +22,10 @@ interface ProductFormValues {
 }
 
 export type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
+
+/** Mismas reglas que el backend (Reglas.URL_REGEX y el largo de la columna imagen_url). */
+const URL_IMAGEN = /^https?:\/\/\S+$/
+const MAX_LARGO_URL = 500
 
 const emptyValues: ProductFormValues = {
   codigo: '',
@@ -46,6 +51,7 @@ function toValues(product: Product | null | undefined): ProductFormValues {
 
 interface ProductFormProps {
   categories: SelectOption[]
+  /** Imágenes sugeridas; el administrador también puede escribir cualquier URL. */
   imageOptions: SelectOption[]
   existingCodes: string[]
   onSubmit: (product: ProductInput) => void
@@ -76,6 +82,8 @@ function ProductForm({
     toValues(product),
   )
   const [errors, setErrors] = useState<ProductFormErrors>({})
+  /** URL cuya vista previa no se pudo cargar (para avisar sin bloquear el guardado). */
+  const [imagenFallida, setImagenFallida] = useState<string | null>(null)
 
   const handleChange = (
     event: ChangeEvent<
@@ -117,7 +125,11 @@ function ProductForm({
     }
 
     if (cleaned.imagen === '') {
-      newErrors.imagen = 'Selecciona una imagen.'
+      newErrors.imagen = 'Ingresa la URL de la imagen o elige una sugerida.'
+    } else if (!URL_IMAGEN.test(cleaned.imagen)) {
+      newErrors.imagen = 'La imagen debe ser una URL que empiece con http:// o https://.'
+    } else if (cleaned.imagen.length > MAX_LARGO_URL) {
+      newErrors.imagen = `La URL no puede superar los ${MAX_LARGO_URL} caracteres.`
     }
 
     return newErrors
@@ -153,11 +165,9 @@ function ProductForm({
   // Los errores locales tienen prioridad; los del backend se muestran al responder.
   const visibleErrors: ProductFormErrors = { ...serverErrors, ...errors }
 
-  // Si el producto usa una imagen que no está en la lista, se ofrece igual.
-  const opcionesImagen =
-    product && !imageOptions.some((option) => option.value === product.imagen)
-      ? [{ value: product.imagen, label: 'Imagen actual' }, ...imageOptions]
-      : imageOptions
+  const urlImagen = values.imagen.trim()
+  const mostrarVistaPrevia = URL_IMAGEN.test(urlImagen)
+  const vistaPreviaFallida = mostrarVistaPrevia && imagenFallida === urlImagen
 
   const fieldProps = (name: keyof ProductFormValues) => ({
     id: `product-${name}`,
@@ -243,11 +253,48 @@ function ProductForm({
             error={visibleErrors.imagen}
             className="productForm__field--full"
           >
-            <Select
+            <Input
               {...fieldProps('imagen')}
-              options={opcionesImagen}
-              placeholder="Seleccionar imagen"
+              type="url"
+              list="product-imagen-sugerencias"
+              placeholder="https://..."
+              aria-describedby={
+                [
+                  'product-imagen-ayuda',
+                  visibleErrors.imagen ? 'product-imagen-error' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              }
             />
+            <datalist id="product-imagen-sugerencias">
+              {imageOptions.map((option) => (
+                <option key={option.value} value={option.value} label={option.label} />
+              ))}
+            </datalist>
+            <p id="product-imagen-ayuda" className="productForm__hint">
+              Pega la URL de una imagen publicada en internet o elige una de las sugeridas.
+            </p>
+            {mostrarVistaPrevia && (
+              <div className="productForm__preview">
+                {vistaPreviaFallida ? (
+                  <p className="productForm__previewError" role="status">
+                    No se pudo cargar la imagen. Revisa que la URL apunte directamente a una
+                    imagen pública.
+                  </p>
+                ) : (
+                  <Image
+                    key={urlImagen}
+                    src={urlImagen}
+                    alt="Vista previa de la imagen del producto"
+                    fit="contain"
+                    rounded
+                    className="productForm__previewImage"
+                    onError={() => setImagenFallida(urlImagen)}
+                  />
+                )}
+              </div>
+            )}
           </FormField>
         </div>
 
