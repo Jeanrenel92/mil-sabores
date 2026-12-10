@@ -170,6 +170,12 @@
 
     .catalogAdminPage__paginationActions {
         justify-content: space-between;
+        gap: 8px;
+    }
+
+    .catalogAdminPage__paginationActions .button {
+        min-width: 0;
+        padding: 10px 16px;
     }
 }
 

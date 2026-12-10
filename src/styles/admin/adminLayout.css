@@ -1,6 +1,8 @@
 .adminDashboard {
     display: flex;
     align-items: stretch;
+    /* #root es flex en columna: con margin auto el ancho deja de estirarse y crece con el contenido. */
+    width: 100%;
     max-width: 1680px;
     margin: 0 auto;
     padding: 0 32px 48px;
@@ -112,6 +114,7 @@
     .adminDashboard__nav {
         display: flex;
         margin-top: 6px;
+        overflow-x: auto;
     }
 
     .adminDashboard__link {
