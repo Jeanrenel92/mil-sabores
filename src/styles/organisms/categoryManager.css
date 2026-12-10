@@ -23,6 +23,16 @@
     font-size: 0.88rem;
 }
 
+.categoryManager__search {
+    margin-bottom: 12px;
+}
+
+.categoryManager__hint {
+    margin: 0 0 16px;
+    color: var(--placeholder);
+    font-size: 0.88rem;
+}
+
 .categoryManager__error {
     margin-bottom: 12px;
 }

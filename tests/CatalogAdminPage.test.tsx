@@ -197,6 +197,37 @@ describe('Administración del catálogo', () => {
 
   describe('categorías', () => {
     const seccion = () => within(screen.getByRole('region', { name: 'Categorías' }))
+    const buscar = (texto: string) =>
+      fireEvent.change(seccion().getByLabelText('Buscar categoría'), { target: { value: texto } })
+
+    it('no lista las categorías hasta que se busca una', async () => {
+      await renderPagina()
+
+      expect(seccion().queryByRole('list', { name: 'Categorías encontradas' })).toBeNull()
+      expect(seccion().queryByRole('button', { name: /^Renombrar/ })).toBeNull()
+      expect(seccion().getByText(new RegExp(`Hay ${fakeApi.estado.categorias.length} categorías`))).toBeTruthy()
+    })
+
+    it('encuentra categorías sin importar mayúsculas ni tildes', async () => {
+      fakeApi.estado.categorias.push({ id: 60, nombre: 'Panadería Artesanal' })
+      await renderPagina()
+
+      buscar('PANADERIA')
+
+      const lista = seccion().getByRole('list', { name: 'Categorías encontradas' })
+      expect(within(lista).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(lista).getByText('Panadería Artesanal')).toBeTruthy()
+      expect(seccion().getByRole('button', { name: 'Renombrar Panadería Artesanal' })).toBeTruthy()
+      expect(seccion().getByRole('button', { name: 'Eliminar categoría Panadería Artesanal' })).toBeTruthy()
+    })
+
+    it('avisa cuando ninguna categoría coincide', async () => {
+      await renderPagina()
+
+      buscar('zzz')
+
+      expect(seccion().getByText('No hay categorías que coincidan con «zzz». Puedes crearla abajo.')).toBeTruthy()
+    })
 
     it('crea una categoría y la ofrece en el formulario de productos', async () => {
       await renderPagina()
@@ -214,12 +245,14 @@ describe('Administración del catálogo', () => {
       await renderPagina()
 
       const total = fakeApi.estado.productos.filter((p) => p.categoriaId === 1).length
+      buscar('Tortas Cuadradas')
       const fila = seccion().getByText('Tortas Cuadradas').closest('li')!
       expect(within(fila).getByText(`${total} productos`)).toBeTruthy()
     })
 
     it('renombra una categoría y la tabla refleja el nuevo nombre', async () => {
       await renderPagina()
+      buscar('cuadradas')
 
       fireEvent.click(seccion().getByRole('button', { name: 'Renombrar Tortas Cuadradas' }))
       fireEvent.change(seccion().getByLabelText('Nuevo nombre de Tortas Cuadradas'), { target: { value: 'Tortas Grandes' } })
@@ -245,6 +278,7 @@ describe('Administración del catálogo', () => {
     it('muestra el error del backend al eliminar una categoría con productos', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       await renderPagina()
+      buscar('Tortas Cuadradas')
 
       fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Tortas Cuadradas' }))
 
@@ -256,6 +290,10 @@ describe('Administración del catálogo', () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       fakeApi.estado.categorias.push({ id: 50, nombre: 'Vacía' })
       await renderPagina()
+      fireEvent.change(
+        within(screen.getByRole('region', { name: 'Categorías' })).getByLabelText('Buscar categoría'),
+        { target: { value: 'vacia' } },
+      )
 
       fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Vacía' }))
 
@@ -276,6 +314,7 @@ describe('Administración del catálogo', () => {
       expect(screen.queryByText('Torta Cuadrada de Chocolate')).toBeNull()
 
       const manager = within(screen.getByRole('region', { name: 'Categorías' }))
+      fireEvent.change(manager.getByLabelText('Buscar categoría'), { target: { value: segunda.nombre } })
       fireEvent.click(manager.getByRole('button', { name: `Renombrar ${segunda.nombre}` }))
       fireEvent.change(manager.getByLabelText(`Nuevo nombre de ${segunda.nombre}`), { target: { value: 'Nombre nuevo' } })
       fireEvent.click(manager.getByRole('button', { name: 'Guardar' }))
