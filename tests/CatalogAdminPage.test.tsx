@@ -318,4 +318,79 @@ describe('Administración del catálogo', () => {
       expect(fakeApi.estado.productos.find((p) => p.codigo === 'URL01')?.activo).toBe(false)
     })
   })
+
+  describe('validaciones alineadas con la API', () => {
+    const enviar = (form: ReturnType<typeof within>) =>
+      fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+    const sinPost = () =>
+      expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/productos')).toBe(false)
+
+    it('rechaza un código con caracteres no permitidos o demasiado largo', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      const mensaje = 'El código debe tener de 2 a 20 letras, números o guiones.'
+
+      fireEvent.change(form.getByLabelText('Código'), { target: { value: 'AB 1_' } })
+      enviar(form)
+      expect(form.getByText(mensaje)).toBeTruthy()
+
+      fireEvent.change(form.getByLabelText('Código'), { target: { value: 'A'.repeat(21) } })
+      enviar(form)
+      expect(form.getByText(mensaje)).toBeTruthy()
+      sinPost()
+    })
+
+    it('rechaza nombre, descripción y precio fuera de rango', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'N'.repeat(101) } })
+      fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'D'.repeat(501) } })
+      fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '10000001' } })
+      enviar(form)
+
+      expect(form.getByText('El nombre no puede superar los 100 caracteres.')).toBeTruthy()
+      expect(form.getByText('La descripción no puede superar los 500 caracteres.')).toBeTruthy()
+      expect(form.getByText('El precio no puede superar $10.000.000.')).toBeTruthy()
+      sinPost()
+    })
+
+    it('acepta los valores en el límite', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Código'), { target: { value: 'A-'.repeat(10) } })
+      fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '10000000' } })
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      enviar(form)
+
+      expect(await screen.findByText('Torta con imagen propia')).toBeTruthy()
+    })
+
+    it('muestra el error de categoriaId del backend bajo el campo Categoría', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      // Otro administrador eliminó la categoría mientras se llenaba el formulario.
+      fakeApi.estado.categorias = fakeApi.estado.categorias.filter((c) => c.id !== 1)
+      enviar(form)
+
+      const mensaje = await form.findByText('La categoría no existe.')
+      expect(mensaje.id).toBe('product-categoria-error')
+    })
+
+    it('muestra como aviso general un error del backend que no pertenece a ningún campo', async () => {
+      await renderPagina()
+      const fila = screen.getByText('Torta Cuadrada de Chocolate').closest('tr')!
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+      // Otro administrador eliminó el producto mientras se editaba.
+      fakeApi.estado.productos = fakeApi.estado.productos.filter((p) => p.codigo !== 'TC001')
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      const form = within(screen.getByRole('form', { name: 'Editar producto' }))
+      const aviso = await form.findByText('No existe el producto TC001.')
+      expect(aviso.getAttribute('role')).toBe('alert')
+      expect(aviso.id).not.toBe('product-codigo-error')
+    })
+  })
 })

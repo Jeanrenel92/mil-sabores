@@ -247,6 +247,9 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     if (estado.productos.some((p) => p.codigo === body.codigo)) {
       return error(409, 'Ya existe un producto con ese código.', { codigo: 'Ya existe un producto con ese código.' })
     }
+    if (!estado.categorias.some((c) => c.id === body.categoriaId)) {
+      return error(400, 'Hay datos inválidos en la solicitud.', { categoriaId: 'La categoría no existe.' })
+    }
     const nuevo: ProductoFake = { ...body, activo: body.activo ?? true }
     estado.productos.push(nuevo)
     return json(201, productoApi(nuevo))

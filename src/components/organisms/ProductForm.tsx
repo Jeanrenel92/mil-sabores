@@ -9,6 +9,14 @@ import Textarea from '../atoms/Textarea'
 import FormField from '../molecules/FormField'
 import ModalHeader from '../molecules/ModalHeader'
 import type { Product, ProductInput } from '../../types/product'
+import {
+  PRODUCTO_CODIGO_REGEX,
+  PRODUCTO_DESCRIPCION_MAX,
+  PRODUCTO_IMAGEN_MAX,
+  PRODUCTO_NOMBRE_MAX,
+  PRODUCTO_PRECIO_MAX,
+  URL_IMAGEN_REGEX,
+} from '../../utils/validaciones'
 import '../../styles/organisms/productForm.css'
 
 interface ProductFormValues {
@@ -24,9 +32,6 @@ interface ProductFormValues {
 
 export type ProductFormErrors = Partial<Record<Exclude<keyof ProductFormValues, 'activo'>, string>>
 
-/** Mismas reglas que el backend (Reglas.URL_REGEX y el largo de la columna imagen_url). */
-const URL_IMAGEN = /^https?:\/\/\S+$/
-const MAX_LARGO_URL = 500
 
 const emptyValues: ProductFormValues = {
   codigo: '',
@@ -62,6 +67,8 @@ interface ProductFormProps {
   product?: Product | null
   /** Errores devueltos por el backend (por ejemplo, código duplicado). */
   serverErrors?: ProductFormErrors
+  /** Error del backend que no corresponde a ningún campo (por ejemplo, producto inexistente). */
+  serverMessage?: string
   submitting?: boolean
 }
 
@@ -78,6 +85,7 @@ function ProductForm({
   onCancel,
   product = null,
   serverErrors = {},
+  serverMessage = '',
   submitting = false,
 }: ProductFormProps) {
   const isEditing = product !== null
@@ -103,6 +111,8 @@ function ProductForm({
 
     if (code === '') {
       newErrors.codigo = 'El código es obligatorio.'
+    } else if (!isEditing && !PRODUCTO_CODIGO_REGEX.test(code)) {
+      newErrors.codigo = 'El código debe tener de 2 a 20 letras, números o guiones.'
     } else if (code !== product?.codigo && existingCodes.includes(code)) {
       newErrors.codigo = 'Ya existe un producto con ese código.'
     }
@@ -113,6 +123,8 @@ function ProductForm({
 
     if (cleaned.nombre === '') {
       newErrors.nombre = 'El nombre es obligatorio.'
+    } else if (cleaned.nombre.length > PRODUCTO_NOMBRE_MAX) {
+      newErrors.nombre = `El nombre no puede superar los ${PRODUCTO_NOMBRE_MAX} caracteres.`
     }
 
     if (cleaned.precio === '') {
@@ -121,18 +133,22 @@ function ProductForm({
       newErrors.precio = 'El precio debe ser un número entero en pesos, sin decimales.'
     } else if (Number(cleaned.precio) <= 0) {
       newErrors.precio = 'El precio debe ser mayor que 0.'
+    } else if (Number(cleaned.precio) > PRODUCTO_PRECIO_MAX) {
+      newErrors.precio = 'El precio no puede superar $10.000.000.'
     }
 
     if (cleaned.descripcion === '') {
       newErrors.descripcion = 'La descripción es obligatoria.'
+    } else if (cleaned.descripcion.length > PRODUCTO_DESCRIPCION_MAX) {
+      newErrors.descripcion = `La descripción no puede superar los ${PRODUCTO_DESCRIPCION_MAX} caracteres.`
     }
 
     if (cleaned.imagen === '') {
       newErrors.imagen = 'Ingresa la URL de la imagen o elige una sugerida.'
-    } else if (!URL_IMAGEN.test(cleaned.imagen)) {
+    } else if (!URL_IMAGEN_REGEX.test(cleaned.imagen)) {
       newErrors.imagen = 'La imagen debe ser una URL que empiece con http:// o https://.'
-    } else if (cleaned.imagen.length > MAX_LARGO_URL) {
-      newErrors.imagen = `La URL no puede superar los ${MAX_LARGO_URL} caracteres.`
+    } else if (cleaned.imagen.length > PRODUCTO_IMAGEN_MAX) {
+      newErrors.imagen = `La URL no puede superar los ${PRODUCTO_IMAGEN_MAX} caracteres.`
     }
 
     return newErrors
@@ -171,7 +187,7 @@ function ProductForm({
   const visibleErrors: ProductFormErrors = { ...serverErrors, ...errors }
 
   const urlImagen = values.imagen.trim()
-  const mostrarVistaPrevia = URL_IMAGEN.test(urlImagen)
+  const mostrarVistaPrevia = URL_IMAGEN_REGEX.test(urlImagen)
   const vistaPreviaFallida = mostrarVistaPrevia && imagenFallida === urlImagen
 
   const fieldProps = (name: Exclude<keyof ProductFormValues, 'activo'>) => ({
@@ -192,6 +208,9 @@ function ProductForm({
       <ModalHeader title={title} onClose={onCancel} closeLabel="Cerrar formulario" />
 
       <form aria-label={title} noValidate onSubmit={handleSubmit}>
+        {serverMessage && (
+          <div className="alert alert-danger" role="alert">{serverMessage}</div>
+        )}
         <div className="productForm__grid">
           <FormField id="product-codigo" label="Código" error={visibleErrors.codigo}>
             <Input

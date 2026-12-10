@@ -6,6 +6,14 @@ export const MENSAJE_DOMINIO =
 export const CONTRASENA_MIN = 4
 export const CONTRASENA_MAX = 10
 
+/** Reglas de los productos; las mismas que valida el backend. */
+export const PRODUCTO_CODIGO_REGEX = /^[A-Za-z0-9-]{2,20}$/
+export const PRODUCTO_NOMBRE_MAX = 100
+export const PRODUCTO_DESCRIPCION_MAX = 500
+export const PRODUCTO_PRECIO_MAX = 10_000_000
+export const PRODUCTO_IMAGEN_MAX = 500
+export const URL_IMAGEN_REGEX = /^https?:\/\/\S+$/
+
 export function correoValido(correo: string): boolean {
   const correoMinuscula = correo.trim().toLowerCase()
   return dominiosPermitidos.some((dominio) => correoMinuscula.endsWith(dominio))

@@ -26,6 +26,28 @@ const imageOptions: SelectOption[] = Object.entries(images.productos)
 
 const PAGE_SIZE = 10
 
+const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'descripcion', 'imagen']
+
+/**
+ * Pasa los errores de la API al formulario. Dos campos se llaman distinto allá
+ * (categoriaId, imagenUrl); lo que no corresponde a ningún campo queda como aviso general.
+ */
+function mapProductErrors(error: ApiError): { errors: ProductFormErrors; general: string } {
+  const renamed: Record<string, string> = {}
+  for (const [field, message] of Object.entries(error.errores)) {
+    const name = field === 'categoriaId' ? 'categoria' : field === 'imagenUrl' ? 'imagen' : field
+    renamed[name] = message
+  }
+  const errors: Record<string, string> = {}
+  const general: string[] = []
+  for (const [field, message] of Object.entries(renamed)) {
+    if (PRODUCT_FIELDS.includes(field)) errors[field] = message
+    else general.push(message)
+  }
+  if (Object.keys(renamed).length === 0) general.push(error.message)
+  return { errors: errors as ProductFormErrors, general: general.join(' ') }
+}
+
 function CatalogAdminPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -37,6 +59,7 @@ function CatalogAdminPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [serverErrors, setServerErrors] = useState<ProductFormErrors>({})
+  const [serverMessage, setServerMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -87,12 +110,14 @@ function CatalogAdminPage() {
   const openNewForm = () => {
     setEditing(null)
     setServerErrors({})
+    setServerMessage('')
     setFormOpen(true)
   }
 
   const closeForm = () => {
     setEditing(null)
     setServerErrors({})
+    setServerMessage('')
     setFormOpen(false)
   }
 
@@ -100,6 +125,7 @@ function CatalogAdminPage() {
     const product = products.find((item) => item.codigo === code) ?? null
     setEditing(product)
     setServerErrors({})
+    setServerMessage('')
     setFormOpen(product !== null)
   }
 
@@ -147,6 +173,7 @@ function CatalogAdminPage() {
 
   const handleSubmit = async (input: ProductInput) => {
     setServerErrors({})
+    setServerMessage('')
     setSaving(true)
     try {
       if (editing) {
@@ -164,17 +191,11 @@ function CatalogAdminPage() {
       closeForm()
     } catch (error) {
       if (error instanceof ApiError) {
-        const fieldErrors: Record<string, string> = { ...error.errores }
-        // Dos campos se llaman distinto en la API y en el formulario.
-        if (fieldErrors.categoriaId) fieldErrors.categoria = fieldErrors.categoriaId
-        if (fieldErrors.imagenUrl) fieldErrors.imagen = fieldErrors.imagenUrl
-        setServerErrors(
-          Object.keys(fieldErrors).length > 0
-            ? (fieldErrors as ProductFormErrors)
-            : { codigo: error.message },
-        )
+        const { errors, general } = mapProductErrors(error)
+        setServerErrors(errors)
+        setServerMessage(general)
       } else {
-        setServerErrors({ codigo: 'No se pudo guardar el producto.' })
+        setServerMessage('No se pudo guardar el producto.')
       }
     } finally {
       setSaving(false)
@@ -205,6 +226,7 @@ function CatalogAdminPage() {
             onSubmit={handleSubmit}
             onCancel={closeForm}
             serverErrors={serverErrors}
+            serverMessage={serverMessage}
             submitting={saving}
           />
         )}
