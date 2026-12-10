@@ -1,15 +1,28 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ProductCard } from '../../components/molecules/ProductCard';
+import ProductFilters from '../../components/organisms/ProductFilters';
 import { useCart } from '../../context/useCart';
 import { ApiError } from '../../services/api';
+import { getCategories } from '../../services/categoryService';
 import { getProducts } from '../../services/productService';
-import type { Product } from '../../types/product';
+import type { Category, Product } from '../../types/product';
+
+/** Minúsculas y sin tildes, para que "pasteleria" encuentre "Pastelería". */
+function normalizar(texto: string): string {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
 
 const CatalogPage = () => {
     const { addProduct } = useCart();
     const [productos, setProductos] = useState<Product[]>([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
+    const [categorias, setCategorias] = useState<Category[]>([]);
+    // La búsqueda y la categoría viven en la URL: atrás/adelante y los enlaces compartidos funcionan.
+    const [params, setParams] = useSearchParams();
+    const busqueda = params.get('q') ?? '';
+    const categoria = params.get('categoria') ?? '';
     // Estado para controlar qué producto se muestra en el modal
     const [productoSeleccionado, setProductoSeleccionado] = useState<Product | null>(null);
 
@@ -28,6 +41,38 @@ const CatalogPage = () => {
         };
     }, []);
 
+    useEffect(() => {
+        let activo = true;
+        // Si las categorías no cargan, el catálogo igual se puede buscar por texto.
+        getCategories()
+            .then((lista) => activo && setCategorias(lista))
+            .catch(() => undefined);
+        return () => {
+            activo = false;
+        };
+    }, []);
+
+    const cambiarFiltro = (clave: 'q' | 'categoria', valor: string) => {
+        const siguiente = new URLSearchParams(params);
+        if (valor === '') siguiente.delete(clave);
+        else siguiente.set(clave, valor);
+        // Escribir no llena el historial; elegir una categoría sí es un paso para volver.
+        setParams(siguiente, { replace: clave === 'q' });
+    };
+
+    const limpiarFiltros = () => setParams({});
+
+    const texto = normalizar(busqueda);
+    const visibles = productos.filter((producto) => {
+        const coincideTexto =
+            texto === '' ||
+            normalizar(producto.nombre).includes(texto) ||
+            normalizar(producto.descripcion).includes(texto);
+        const coincideCategoria = categoria === '' || String(producto.categoriaId) === categoria;
+        return coincideTexto && coincideCategoria;
+    });
+    const hayFiltros = texto !== '' || categoria !== '';
+
     const manejarAgregarCarrito = (codigo: string) => {
         const producto = productos.find((item) => item.codigo === codigo);
         if (producto) addProduct(producto);
@@ -44,9 +89,42 @@ const CatalogPage = () => {
                 <div className="alert alert-danger text-center" role="alert">{error}</div>
             )}
 
+            <div className="mb-3">
+                <ProductFilters
+                    search={busqueda}
+                    onSearchChange={(valor) => cambiarFiltro('q', valor)}
+                    category={categoria}
+                    onCategoryChange={(valor) => cambiarFiltro('categoria', valor)}
+                    categories={categorias.map((c) => ({ value: String(c.id), label: c.nombre }))}
+                    searchPlaceholder="Buscar por nombre o descripción"
+                />
+            </div>
+
+            {!cargando && !error && (
+                <p className="text-muted mb-4" role="status">
+                    {visibles.length === 1 ? '1 producto' : `${visibles.length} productos`}
+                    {hayFiltros ? (visibles.length === 1 ? ' encontrado' : ' encontrados') : ''}
+                </p>
+            )}
+
+            {!cargando && !error && visibles.length === 0 && (
+                <div className="text-center py-5">
+                    <p className="mb-3">
+                        {hayFiltros
+                            ? 'No hay productos que coincidan con tu búsqueda.'
+                            : 'Aún no hay productos disponibles.'}
+                    </p>
+                    {hayFiltros && (
+                        <button type="button" className="btn btn-outline-danger rounded-pill fw-bold" onClick={limpiarFiltros}>
+                            Limpiar filtros
+                        </button>
+                    )}
+                </div>
+            )}
+
             {/* Contenedor de la grilla de productos */}
             <div className="row row-cols-1 row-cols-md-3 g-4 pb-5">
-                {productos.map((producto) => (
+                {visibles.map((producto) => (
                     <div className="col" key={producto.codigo}>
                         <ProductCard
                             producto={producto}
