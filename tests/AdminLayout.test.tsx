@@ -38,6 +38,21 @@ describe('Menú del panel', () => {
     }
   })
 
+  it('el encabezado del panel es una fila simple, sin lista de enlaces vacía', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/resumen']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Resumen' })
+
+    const encabezado = document.querySelector('header.header')!
+    expect(encabezado.className).toContain('header--simple')
+    expect(encabezado.querySelector('.header__menu')).toBeNull()
+    expect(screen.getByText(ADMIN.correo)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+  })
+
   describe('menú desplegable en móvil', () => {
     async function renderPanel() {
       render(

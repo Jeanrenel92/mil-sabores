@@ -111,3 +111,51 @@
         justify-content: center;
     }
 }
+
+/* Encabezado sin enlaces (panel admin): una sola fila, compacta y alineada al centro. */
+.header--simple .header__inner {
+    flex-direction: row;
+    gap: 16px;
+    padding: 0;
+}
+
+.header--simple .header__nav {
+    flex-direction: row;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0;
+}
+
+.header--simple .logo {
+    min-width: 0;
+}
+
+.header--simple .logo__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .header--simple {
+        min-height: 64px;
+    }
+
+    .header--simple .header__inner {
+        gap: 10px;
+        min-height: 64px;
+    }
+
+    .header--simple .header__accountEmail {
+        display: none;
+    }
+
+    .header--simple .logo__image {
+        width: 40px;
+        height: 40px;
+    }
+
+    .header--simple .logo__text {
+        font-size: 18px;
+    }
+}

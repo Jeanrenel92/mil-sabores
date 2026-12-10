@@ -43,8 +43,11 @@ function Header({
   actions,
   accountEmail,
 }: HeaderProps) {
+  // Sin enlaces (panel admin) el encabezado es una sola fila: marca a la izquierda, acciones a la derecha.
+  const simple = links.length === 0
+
   return (
-    <header className="header">
+    <header className={`header${simple ? ' header--simple' : ''}`}>
       <div className="contenedor header__inner">
         <div className="header__brand">
           <Logo src={logoSrc} text={logoText} href={logoHref} />
@@ -54,17 +57,19 @@ function Header({
         </div>
 
         <nav className="header__nav" aria-label="Principal">
-          <ul className="header__menu">
-            {links.map((link) => (
-              <li key={link.href}>
-                {link.href === '/carrito' ? (
-                  <CartNavLink href={link.href} />
-                ) : (
-                  <NavLink to={link.href}>{link.label}</NavLink>
-                )}
-              </li>
-            ))}
-          </ul>
+          {!simple && (
+            <ul className="header__menu">
+              {links.map((link) => (
+                <li key={link.href}>
+                  {link.href === '/carrito' ? (
+                    <CartNavLink href={link.href} />
+                  ) : (
+                    <NavLink to={link.href}>{link.label}</NavLink>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           {actions}
         </nav>
       </div>
