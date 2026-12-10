@@ -73,4 +73,14 @@ describe('Encabezado de la tienda: menú hamburguesa', () => {
     expect(boton.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(boton)
   })
+
+  it('el enlace al catálogo se llama igual en el menú, el pie y el título de la página', () => {
+    renderTienda()
+
+    const menu = within(screen.getByRole('navigation', { name: 'Principal' }))
+    const pie = within(screen.getByRole('contentinfo'))
+    expect(menu.getByRole('link', { name: 'Catálogo' }).getAttribute('href')).toBe('/catalogo')
+    expect(pie.getByRole('link', { name: 'Catálogo' }).getAttribute('href')).toBe('/catalogo')
+    expect(menu.queryByRole('link', { name: 'Productos' })).toBeNull()
+  })
 })

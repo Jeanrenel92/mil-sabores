@@ -16,9 +16,9 @@ describe('Footer', () => {
 
     const getFooter = () => within(screen.getByRole('contentinfo'))
 
-    fireEvent.click(getFooter().getByRole('link', { name: 'Productos' }))
+    fireEvent.click(getFooter().getByRole('link', { name: 'Catálogo' }))
     expect(
-      await screen.findByRole('heading', { name: 'Nuestro Catálogo' }),
+      await screen.findByRole('heading', { name: 'Catálogo' }),
     ).toBeTruthy()
 
     fireEvent.click(getFooter().getByRole('link', { name: 'Sobre nosotros' }))
