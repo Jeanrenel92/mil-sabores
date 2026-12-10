@@ -80,7 +80,7 @@ const CatalogPage = () => {
 
     return (
         <section className="container my-5">
-            <h2 className="text-center mb-4">Catálogo</h2>
+            <h2 className="text-center mb-4">Productos</h2>
 
             {cargando && (
                 <p className="text-center text-muted" role="status">Cargando productos...</p>

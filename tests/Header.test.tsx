@@ -79,8 +79,8 @@ describe('Encabezado de la tienda: menú hamburguesa', () => {
 
     const menu = within(screen.getByRole('navigation', { name: 'Principal' }))
     const pie = within(screen.getByRole('contentinfo'))
-    expect(menu.getByRole('link', { name: 'Catálogo' }).getAttribute('href')).toBe('/catalogo')
-    expect(pie.getByRole('link', { name: 'Catálogo' }).getAttribute('href')).toBe('/catalogo')
-    expect(menu.queryByRole('link', { name: 'Productos' })).toBeNull()
+    expect(menu.getByRole('link', { name: 'Productos' }).getAttribute('href')).toBe('/catalogo')
+    expect(pie.getByRole('link', { name: 'Productos' }).getAttribute('href')).toBe('/catalogo')
+    expect(menu.queryByRole('link', { name: 'Catálogo' })).toBeNull()
   })
 })
