@@ -1,0 +1,68 @@
+.accountMenu {
+    position: relative;
+}
+
+.accountMenu__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.accountMenu__caret {
+    font-size: 0.7rem;
+}
+
+.accountMenu__list {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 1100;
+    min-width: 200px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border: 1px solid var(--borde-suave);
+    border-radius: var(--radio-md);
+    background: var(--blanco);
+    box-shadow: var(--sombra-card);
+}
+
+.accountMenu__item {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--radio-sm);
+    background: transparent;
+    color: var(--texto);
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.accountMenu__item:hover,
+.accountMenu__item:focus-visible {
+    background: var(--crema);
+    color: var(--chocolate-oscuro);
+    outline: none;
+}
+
+.accountMenu__item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--rosa);
+}
+
+.accountMenu__item--danger {
+    color: var(--error);
+}
+
+/* En el menú móvil la lista va en el flujo, para no salirse de la pantalla. */
+@media (max-width: 991.98px) {
+    .accountMenu__list {
+        position: static;
+        margin-top: 8px;
+        box-shadow: none;
+    }
+}
