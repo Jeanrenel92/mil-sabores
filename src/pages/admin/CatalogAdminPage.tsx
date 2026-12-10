@@ -269,14 +269,6 @@ function CatalogAdminPage() {
           </article>
         </div>
 
-        <CategoryManager
-          categories={categories}
-          productCounts={productCounts}
-          onCreate={handleCreateCategory}
-          onRename={handleRenameCategory}
-          onDelete={handleDeleteCategory}
-        />
-
         <section
           className="catalogAdminPage__productPanel"
           aria-label="Productos del catálogo"
@@ -352,6 +344,14 @@ function CatalogAdminPage() {
             </div>
           </nav>
         </section>
+
+        <CategoryManager
+          categories={categories}
+          productCounts={productCounts}
+          onCreate={handleCreateCategory}
+          onRename={handleRenameCategory}
+          onDelete={handleDeleteCategory}
+        />
       </div>
     </div>
   )

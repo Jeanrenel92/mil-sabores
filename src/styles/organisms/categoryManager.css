@@ -8,7 +8,43 @@
 }
 
 .categoryManager__heading {
-    margin-bottom: 16px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.categoryManager__body {
+    margin-top: 16px;
+}
+
+.categoryManager__body[hidden] {
+    display: none;
+}
+
+.categoryManager__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--chocolate);
+    border-radius: var(--radio-pill);
+    background: var(--blanco);
+    color: var(--chocolate);
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.categoryManager__toggle:hover {
+    background: var(--crema);
+}
+
+.categoryManager__toggle:focus-visible {
+    outline: 3px solid var(--rosa);
+    outline-offset: 2px;
 }
 
 .categoryManager__title {

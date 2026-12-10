@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import Button from '../atoms/Button'
 import ErrorText from '../atoms/ErrorText'
@@ -37,12 +37,14 @@ function CategoryManager({
   onRename,
   onDelete,
 }: CategoryManagerProps) {
+  const panelId = useId()
   const [search, setSearch] = useState('')
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingName, setEditingName] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [open, setOpen] = useState(false)
 
   /** Devuelve el mensaje de error del nombre o "" si es válido. */
   const validateName = (name: string, ignoreId?: number): string => {
@@ -130,100 +132,118 @@ function CategoryManager({
   return (
     <section className="categoryManager" aria-label="Categorías">
       <div className="categoryManager__heading">
-        <h2 className="categoryManager__title">Categorías</h2>
-        <p className="categoryManager__description">
-          Busca una categoría para renombrarla o eliminarla, o crea una nueva.
-        </p>
+        <div>
+          <h2 className="categoryManager__title">Categorías</h2>
+          <p className="categoryManager__description">
+            Busca una categoría para renombrarla o eliminarla, o crea una nueva.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="categoryManager__toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((current) => !current)}
+        >
+          Administrar categorías
+          <i
+            className={`bi ${open ? 'bi-chevron-up' : 'bi-chevron-down'}`}
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
-      {error && <ErrorText className="categoryManager__error">{error}</ErrorText>}
+      <div id={panelId} className="categoryManager__body" hidden={!open}>
 
-      <SearchBar
-        id="category-search"
-        className="categoryManager__search"
-        value={search}
-        onChange={(value) => {
-          setSearch(value)
-          stopEditing()
-        }}
-        placeholder="Buscar categoría..."
-        label="Buscar categoría"
-      />
+        {error && <ErrorText className="categoryManager__error">{error}</ErrorText>}
 
-      {term === '' ? (
-        <p className="categoryManager__hint">
-          Hay {categories.length} {categories.length === 1 ? 'categoría' : 'categorías'}. Escribe
-          parte del nombre para encontrarla.
-        </p>
-      ) : results.length === 0 ? (
-        <p className="categoryManager__hint" role="status">
-          No hay categorías que coincidan con «{search.trim()}». Puedes crearla abajo.
-        </p>
-      ) : (
-        <ul className="categoryManager__list" aria-label="Categorías encontradas">
-          {results.map((category) => {
-            const count = productCounts[category.id] ?? 0
-            return (
-              <li className="categoryManager__item" key={category.id}>
-                {editingId === category.id ? (
-                  <form
-                    className="categoryManager__editForm"
-                    aria-label={`Renombrar ${category.nombre}`}
-                    noValidate
-                    onSubmit={(event) => handleRename(event, category)}
-                  >
-                    <Input
-                      value={editingName}
-                      onChange={(event) => setEditingName(event.target.value)}
-                      aria-label={`Nuevo nombre de ${category.nombre}`}
-                      autoFocus
-                    />
-                    <Button type="submit" disabled={saving}>Guardar</Button>
-                    <Button variant="cancel" onClick={stopEditing} disabled={saving}>
-                      Cancelar
-                    </Button>
-                  </form>
-                ) : (
-                  <>
-                    <span className="categoryManager__name">{category.nombre}</span>
-                    <span className="categoryManager__count">
-                      {count} {count === 1 ? 'producto' : 'productos'}
-                    </span>
-                    <div className="categoryManager__actions">
-                      <Button
-                        variant="pink"
-                        onClick={() => startEditing(category)}
-                        disabled={saving}
-                        aria-label={`Renombrar ${category.nombre}`}
-                      >
-                        Renombrar
-                      </Button>
-                      <Button
-                        variant="danger"
-                        onClick={() => handleDelete(category)}
-                        disabled={saving}
-                        aria-label={`Eliminar categoría ${category.nombre}`}
-                      >
-                        Eliminar
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      <form className="categoryManager__newForm" aria-label="Nueva categoría" noValidate onSubmit={handleCreate}>
-        <Input
-          value={newName}
-          onChange={(event) => setNewName(event.target.value)}
-          placeholder="Nombre de la nueva categoría"
-          aria-label="Nombre de la nueva categoría"
+        <SearchBar
+          id="category-search"
+          className="categoryManager__search"
+          value={search}
+          onChange={(value) => {
+            setSearch(value)
+            stopEditing()
+          }}
+          placeholder="Buscar categoría..."
+          label="Buscar categoría"
         />
-        <Button type="submit" disabled={saving}>Agregar categoría</Button>
-      </form>
+
+        {term === '' ? (
+          <p className="categoryManager__hint">
+            Hay {categories.length} {categories.length === 1 ? 'categoría' : 'categorías'}. Escribe
+            parte del nombre para encontrarla.
+          </p>
+        ) : results.length === 0 ? (
+          <p className="categoryManager__hint" role="status">
+            No hay categorías que coincidan con «{search.trim()}». Puedes crearla abajo.
+          </p>
+        ) : (
+          <ul className="categoryManager__list" aria-label="Categorías encontradas">
+            {results.map((category) => {
+              const count = productCounts[category.id] ?? 0
+              return (
+                <li className="categoryManager__item" key={category.id}>
+                  {editingId === category.id ? (
+                    <form
+                      className="categoryManager__editForm"
+                      aria-label={`Renombrar ${category.nombre}`}
+                      noValidate
+                      onSubmit={(event) => handleRename(event, category)}
+                    >
+                      <Input
+                        value={editingName}
+                        onChange={(event) => setEditingName(event.target.value)}
+                        aria-label={`Nuevo nombre de ${category.nombre}`}
+                        autoFocus
+                      />
+                      <Button type="submit" disabled={saving}>Guardar</Button>
+                      <Button variant="cancel" onClick={stopEditing} disabled={saving}>
+                        Cancelar
+                      </Button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="categoryManager__name">{category.nombre}</span>
+                      <span className="categoryManager__count">
+                        {count} {count === 1 ? 'producto' : 'productos'}
+                      </span>
+                      <div className="categoryManager__actions">
+                        <Button
+                          variant="pink"
+                          onClick={() => startEditing(category)}
+                          disabled={saving}
+                          aria-label={`Renombrar ${category.nombre}`}
+                        >
+                          Renombrar
+                        </Button>
+                        <Button
+                          variant="danger"
+                          onClick={() => handleDelete(category)}
+                          disabled={saving}
+                          aria-label={`Eliminar categoría ${category.nombre}`}
+                        >
+                          Eliminar
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        <form className="categoryManager__newForm" aria-label="Nueva categoría" noValidate onSubmit={handleCreate}>
+          <Input
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder="Nombre de la nueva categoría"
+            aria-label="Nombre de la nueva categoría"
+          />
+          <Button type="submit" disabled={saving}>Agregar categoría</Button>
+        </form>
+      </div>
     </section>
   )
 }

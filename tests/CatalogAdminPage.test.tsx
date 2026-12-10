@@ -19,6 +19,11 @@ async function renderPagina() {
   await screen.findByText('Torta Cuadrada de Chocolate')
 }
 
+/** Despliega la sección plegable de categorías. */
+function abrirCategorias() {
+  fireEvent.click(screen.getByRole('button', { name: 'Administrar categorías' }))
+}
+
 /** Primera URL de la lista de imágenes sugeridas del formulario. */
 function imagenSugerida(): string {
   const sugerencias = document.getElementById('product-imagen-sugerencias') as HTMLDataListElement
@@ -226,8 +231,21 @@ describe('Administración del catálogo', () => {
     const buscar = (texto: string) =>
       fireEvent.change(seccion().getByLabelText('Buscar categoría'), { target: { value: texto } })
 
+    it('la sección viene plegada y se despliega con el botón', async () => {
+      await renderPagina()
+      const boton = screen.getByRole('button', { name: 'Administrar categorías' })
+
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      expect(document.getElementById(boton.getAttribute('aria-controls')!)).toHaveProperty('hidden', true)
+
+      fireEvent.click(boton)
+      expect(boton.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByLabelText('Buscar categoría')).toBeTruthy()
+    })
+
     it('no lista las categorías hasta que se busca una', async () => {
       await renderPagina()
+      abrirCategorias()
 
       expect(seccion().queryByRole('list', { name: 'Categorías encontradas' })).toBeNull()
       expect(seccion().queryByRole('button', { name: /^Renombrar/ })).toBeNull()
@@ -237,6 +255,7 @@ describe('Administración del catálogo', () => {
     it('encuentra categorías sin importar mayúsculas ni tildes', async () => {
       fakeApi.estado.categorias.push({ id: 60, nombre: 'Panadería Artesanal' })
       await renderPagina()
+      abrirCategorias()
 
       buscar('PANADERIA')
 
@@ -249,6 +268,7 @@ describe('Administración del catálogo', () => {
 
     it('avisa cuando ninguna categoría coincide', async () => {
       await renderPagina()
+      abrirCategorias()
 
       buscar('zzz')
 
@@ -257,6 +277,7 @@ describe('Administración del catálogo', () => {
 
     it('crea una categoría y la ofrece en el formulario de productos', async () => {
       await renderPagina()
+      abrirCategorias()
 
       fireEvent.change(seccion().getByLabelText('Nombre de la nueva categoría'), { target: { value: '  Galletas ' } })
       fireEvent.click(seccion().getByRole('button', { name: 'Agregar categoría' }))
@@ -269,6 +290,7 @@ describe('Administración del catálogo', () => {
     it('muestra la cantidad de productos de cada categoría, incluidos los inactivos', async () => {
       fakeApi.estado.productos[0].activo = false
       await renderPagina()
+      abrirCategorias()
 
       const total = fakeApi.estado.productos.filter((p) => p.categoriaId === 1).length
       buscar('Tortas Cuadradas')
@@ -278,6 +300,7 @@ describe('Administración del catálogo', () => {
 
     it('renombra una categoría y la tabla refleja el nuevo nombre', async () => {
       await renderPagina()
+      abrirCategorias()
       buscar('cuadradas')
 
       fireEvent.click(seccion().getByRole('button', { name: 'Renombrar Tortas Cuadradas' }))
@@ -293,6 +316,7 @@ describe('Administración del catálogo', () => {
 
     it('rechaza un nombre repetido sin llamar a la API', async () => {
       await renderPagina()
+      abrirCategorias()
 
       fireEvent.change(seccion().getByLabelText('Nombre de la nueva categoría'), { target: { value: ' tortas cuadradas ' } })
       fireEvent.click(seccion().getByRole('button', { name: 'Agregar categoría' }))
@@ -304,6 +328,7 @@ describe('Administración del catálogo', () => {
     it('muestra el error del backend al eliminar una categoría con productos', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       await renderPagina()
+      abrirCategorias()
       buscar('Tortas Cuadradas')
 
       fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Tortas Cuadradas' }))
@@ -316,10 +341,8 @@ describe('Administración del catálogo', () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       fakeApi.estado.categorias.push({ id: 50, nombre: 'Vacía' })
       await renderPagina()
-      fireEvent.change(
-        within(screen.getByRole('region', { name: 'Categorías' })).getByLabelText('Buscar categoría'),
-        { target: { value: 'vacia' } },
-      )
+      abrirCategorias()
+      buscar('vacia')
 
       fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Vacía' }))
 
@@ -339,6 +362,7 @@ describe('Administración del catálogo', () => {
       expect(screen.getByText(`Mostrando 1-${esperados.length} de ${esperados.length} productos`)).toBeTruthy()
       expect(screen.queryByText('Torta Cuadrada de Chocolate')).toBeNull()
 
+      abrirCategorias()
       const manager = within(screen.getByRole('region', { name: 'Categorías' }))
       fireEvent.change(manager.getByLabelText('Buscar categoría'), { target: { value: segunda.nombre } })
       fireEvent.click(manager.getByRole('button', { name: `Renombrar ${segunda.nombre}` }))
