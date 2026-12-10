@@ -165,30 +165,126 @@ describe('Administración del catálogo', () => {
     expect(await screen.findByText('Ya existe un producto con ese código.')).toBeTruthy()
   })
 
-  it('al editar lleva la vista al formulario y enfoca el primer campo editable', async () => {
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
-    await renderPagina()
+  describe('modal del formulario', () => {
+    it('al editar abre un diálogo modal con el formulario y enfoca el primer campo editable', async () => {
+      await renderPagina()
 
-    const fila = screen.getAllByRole('row')[1]
-    fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+      const fila = screen.getAllByRole('row')[1]
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
 
-    const form = screen.getByRole('form', { name: 'Editar producto' })
-    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
-    expect(scrollIntoView.mock.contexts.at(-1)).toContain(form)
-    // El código es de solo lectura al editar: el foco pasa al siguiente campo.
-    expect(document.activeElement).toBe(screen.getByLabelText('Categoría', { selector: 'select#product-categoria' }))
-  })
+      const dialogo = screen.getByRole('dialog', { name: 'Editar producto' })
+      expect(dialogo.getAttribute('aria-modal')).toBe('true')
+      expect(within(dialogo).getByRole('form', { name: 'Editar producto' })).toBeTruthy()
+      // El código es de solo lectura al editar: el foco pasa al siguiente campo.
+      expect(document.activeElement).toBe(screen.getByLabelText('Categoría', { selector: 'select#product-categoria' }))
+      expect(document.body.style.overflow).toBe('hidden')
+    })
 
-  it('al agregar lleva la vista al formulario y enfoca el código', async () => {
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
-    await renderPagina()
+    it('al agregar enfoca el código', async () => {
+      await renderPagina()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
 
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(screen.getByLabelText('Código'))
+      expect(screen.getByRole('dialog', { name: 'Agregar producto' })).toBeTruthy()
+      expect(document.activeElement).toBe(screen.getByLabelText('Código'))
+    })
+
+    it('Escape cierra el modal, devuelve el foco a Editar y libera el scroll', async () => {
+      await renderPagina()
+      const fila = screen.getAllByRole('row')[1]
+      const editar = within(fila).getByRole('button', { name: 'Editar' })
+      fireEvent.click(editar)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(editar)
+      expect(document.body.style.overflow).not.toBe('hidden')
+    })
+
+    it('al cerrar un alta el foco vuelve a Agregar producto', async () => {
+      await renderPagina()
+      const agregar = screen.getByRole('button', { name: 'Agregar producto' })
+      fireEvent.click(agregar)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(agregar)
+    })
+
+    it('no se cierra al hacer clic en el fondo', async () => {
+      await renderPagina()
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+      const dialogo = screen.getByRole('dialog')
+
+      fireEvent.click(dialogo.parentElement!)
+      fireEvent.mouseDown(dialogo.parentElement!)
+
+      expect(screen.getByRole('dialog')).toBeTruthy()
+    })
+
+    it('atrapa el foco: Tab desde el último y Mayús+Tab desde el primero dan la vuelta', async () => {
+      await renderPagina()
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+      const dialogo = screen.getByRole('dialog')
+      const items = Array.from(
+        dialogo.querySelectorAll<HTMLElement>('button, input:not([readonly]), select, textarea'),
+      )
+      const primero = items[0]
+      const ultimo = items[items.length - 1]
+
+      ultimo.focus()
+      fireEvent.keyDown(document, { key: 'Tab' })
+      expect(document.activeElement).toBe(primero)
+
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+      expect(document.activeElement).toBe(ultimo)
+    })
+
+    it('resalta la fila en edición con aria-current mientras el modal está abierto', async () => {
+      await renderPagina()
+      const fila = screen.getAllByRole('row')[1]
+      expect(fila.getAttribute('aria-current')).toBeNull()
+
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+      expect(fila.getAttribute('aria-current')).toBe('true')
+      expect(fila.className).toContain('productTableRow--editing')
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(fila.getAttribute('aria-current')).toBeNull()
+    })
+
+    it('tras guardar mantiene la página y resalta la fila editada unos segundos', async () => {
+      const base = fakeApi.estado.productos[0]
+      for (let i = 1; i <= 14; i++) {
+        fakeApi.estado.productos.push({ ...base, codigo: `EX${String(i).padStart(3, '0')}`, nombre: `Producto extra ${i}` })
+      }
+      await renderPagina()
+      fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
+      const fila = screen.getByText('Producto extra 1').closest('tr')!
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+      fireEvent.change(screen.getByLabelText('Nombre del producto'), { target: { value: 'Producto renombrado' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      const editada = (await screen.findByText('Producto renombrado')).closest('tr')!
+      expect(screen.getByText('Mostrando 11-20 de 30 productos')).toBeTruthy()
+      expect(editada.className).toContain('productTableRow--saved')
+
+      await waitFor(() => expect(editada.className).not.toContain('productTableRow--saved'), { timeout: 3500 })
+    }, 8000)
+
+    it('tras crear va a la página del producto nuevo y lo resalta', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+
+      const nueva = (await screen.findByText('Torta con imagen propia')).closest('tr')!
+      expect(screen.getByText('Página 2 de 2')).toBeTruthy()
+      expect(nueva.className).toContain('productTableRow--saved')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
   })
 
   it('edita sin permitir cambiar el código y elimina tras confirmar', async () => {

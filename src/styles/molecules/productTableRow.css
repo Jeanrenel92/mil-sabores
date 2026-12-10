@@ -7,6 +7,18 @@
     background: #FFF9F5;
 }
 
+.productTableRow--editing,
+.productTableRow--editing:hover {
+    background: #fff1f2;
+    box-shadow: inset 4px 0 0 var(--chocolate);
+}
+
+.productTableRow--saved,
+.productTableRow--saved:hover {
+    background: #fdf1d6;
+    box-shadow: inset 4px 0 0 var(--rosa);
+}
+
 .productTableRow__cell {
     padding: 15px 14px;
     border-bottom: 1px solid var(--borde-suave);

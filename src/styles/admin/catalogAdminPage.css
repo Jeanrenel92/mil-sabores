@@ -178,8 +178,3 @@
         padding: 10px 16px;
     }
 }
-
-/* Deja espacio para el encabezado fijo al desplazarse hasta el formulario. */
-.catalogAdminPage__form {
-    scroll-margin-top: 96px;
-}

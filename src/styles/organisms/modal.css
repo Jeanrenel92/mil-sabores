@@ -1,0 +1,38 @@
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(93, 64, 55, 0.65);
+}
+
+.modal__dialog {
+    width: 100%;
+    max-width: 760px;
+    max-height: 100%;
+    padding: 28px 32px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 20px;
+    background: var(--blanco);
+    box-shadow: 0 15px 50px rgba(93, 64, 55, 0.25);
+}
+
+.modal__dialog:focus {
+    outline: none;
+}
+
+@media (max-width: 600px) {
+    .modal {
+        padding: 8px;
+    }
+
+    .modal__dialog {
+        height: 100%;
+        padding: 18px 16px;
+        border-radius: 16px;
+    }
+}

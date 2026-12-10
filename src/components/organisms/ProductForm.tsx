@@ -205,7 +205,12 @@ function ProductForm({
 
   return (
     <div className="productForm">
-      <ModalHeader title={title} onClose={onCancel} closeLabel="Cerrar formulario" />
+      <ModalHeader
+        title={title}
+        titleId="product-form-title"
+        onClose={onCancel}
+        closeLabel="Cerrar formulario"
+      />
 
       <form aria-label={title} noValidate onSubmit={handleSubmit}>
         {serverMessage && (

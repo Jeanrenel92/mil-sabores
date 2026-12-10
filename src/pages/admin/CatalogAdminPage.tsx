@@ -4,6 +4,7 @@ import Button from '../../components/atoms/Button'
 import type { SelectOption } from '../../components/atoms/Select'
 import SectionHeader from '../../components/molecules/SectionHeader'
 import CategoryManager from '../../components/organisms/CategoryManager'
+import Modal from '../../components/organisms/Modal'
 import ProductFilters from '../../components/organisms/ProductFilters'
 import ProductForm, { type ProductFormErrors } from '../../components/organisms/ProductForm'
 import ProductTable from '../../components/organisms/ProductTable'
@@ -25,6 +26,7 @@ const imageOptions: SelectOption[] = Object.entries(images.productos)
   .map(([key, url]) => ({ value: url, label: key.replace(/_/g, ' ') }))
 
 const PAGE_SIZE = 10
+const SAVED_HIGHLIGHT_MS = 2000
 
 const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'descripcion', 'imagen'] as const satisfies readonly (keyof ProductFormErrors)[]
 
@@ -63,21 +65,36 @@ function CatalogAdminPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [serverErrors, setServerErrors] = useState<ProductFormErrors>({})
-  const formRef = useRef<HTMLDivElement>(null)
+  const [savedCode, setSavedCode] = useState<string | null>(null)
+  const addButtonRef = useRef<HTMLDivElement>(null)
+  // A qué elemento devolver el foco al cerrar el modal: 'nuevo' o el código del producto.
+  const returnFocusTo = useRef<string>('nuevo')
 
-  // Al abrir el formulario (agregar o editar) se lleva la vista hasta él y se enfoca
-  // el primer campo editable, para no tener que subir a buscarlo.
-  useEffect(() => {
-    const contenedor = formRef.current
-    if (!formOpen || !contenedor) return
-    const sinAnimacion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    contenedor.scrollIntoView?.({ behavior: sinAnimacion ? 'auto' : 'smooth', block: 'start' })
-    contenedor
-      .querySelector<HTMLElement>('input:not([readonly]), select, textarea')
-      ?.focus({ preventScroll: true })
-  }, [formOpen, editing])
   const [serverMessage, setServerMessage] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // El resaltado de "recién guardado" dura un par de segundos.
+  useEffect(() => {
+    if (!savedCode) return
+    const timer = window.setTimeout(() => setSavedCode(null), SAVED_HIGHLIGHT_MS)
+    return () => window.clearTimeout(timer)
+  }, [savedCode])
+
+  // Al cerrar el modal el foco vuelve al botón que lo abrió.
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    const justClosed = wasOpen.current && !formOpen
+    wasOpen.current = formOpen
+    if (!justClosed) return
+    const target = returnFocusTo.current
+    const element =
+      target === 'nuevo'
+        ? addButtonRef.current?.querySelector<HTMLElement>('button')
+        : Array.from(document.querySelectorAll<HTMLElement>('tr[data-codigo]'))
+            .find((row) => row.dataset.codigo === target)
+            ?.querySelector<HTMLElement>('[data-accion="editar"]')
+    element?.focus()
+  }, [formOpen])
 
   useEffect(() => {
     let active = true
@@ -125,6 +142,7 @@ function CatalogAdminPage() {
   const lastProduct = Math.min(currentPage * PAGE_SIZE, filteredProducts.length)
 
   const openNewForm = () => {
+    returnFocusTo.current = 'nuevo'
     setEditing(null)
     setServerErrors({})
     setServerMessage('')
@@ -140,6 +158,7 @@ function CatalogAdminPage() {
 
   const handleEdit = (code: string) => {
     const product = products.find((item) => item.codigo === code) ?? null
+    returnFocusTo.current = code
     setEditing(product)
     setServerErrors({})
     setServerMessage('')
@@ -196,6 +215,7 @@ function CatalogAdminPage() {
       if (editing) {
         const updated = await updateProduct(editing.codigo, input)
         setProducts((current) => current.map((p) => (p.codigo === editing.codigo ? updated : p)))
+        setSavedCode(updated.codigo)
       } else {
         const created = await createProduct(input)
         const updatedProducts = [...products, created]
@@ -204,6 +224,9 @@ function CatalogAdminPage() {
         setSearch('')
         setCategory('')
         setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
+        setSavedCode(created.codigo)
+        // Tras crear, el foco vuelve a "Agregar producto".
+        returnFocusTo.current = 'nuevo'
       }
       closeForm()
     } catch (error) {
@@ -233,23 +256,6 @@ function CatalogAdminPage() {
           <div className="alert alert-warning" role="status">{notice}</div>
         )}
 
-        {formOpen && (
-          <div ref={formRef} className="catalogAdminPage__form">
-            <ProductForm
-              key={editing?.codigo ?? 'nuevo'}
-              product={editing}
-              categories={categoryOptions}
-              imageOptions={imageOptions}
-              existingCodes={products.map((product) => product.codigo)}
-              onSubmit={handleSubmit}
-              onCancel={closeForm}
-              serverErrors={serverErrors}
-              serverMessage={serverMessage}
-              submitting={saving}
-            />
-          </div>
-        )}
-
         <div className="catalogAdminPage__summary">
           <article className="catalogAdminPage__summaryCard">
             <span className="catalogAdminPage__summaryLabel">Productos en catálogo</span>
@@ -268,6 +274,27 @@ function CatalogAdminPage() {
             </span>
           </article>
         </div>
+
+        {formOpen && (
+          <Modal
+            labelledBy="product-form-title"
+            onClose={closeForm}
+            initialFocusSelector="input:not([readonly]), select, textarea"
+          >
+            <ProductForm
+              key={editing?.codigo ?? 'nuevo'}
+              product={editing}
+              categories={categoryOptions}
+              imageOptions={imageOptions}
+              existingCodes={products.map((product) => product.codigo)}
+              onSubmit={handleSubmit}
+              onCancel={closeForm}
+              serverErrors={serverErrors}
+              serverMessage={serverMessage}
+              submitting={saving}
+            />
+          </Modal>
+        )}
 
         <section
           className="catalogAdminPage__productPanel"
@@ -301,7 +328,7 @@ function CatalogAdminPage() {
                 categories={categoryOptions}
               />
             </div>
-            <div className="col-12 col-lg-auto">
+            <div ref={addButtonRef} className="col-12 col-lg-auto">
               <Button onClick={openNewForm}>Agregar producto</Button>
             </div>
           </div>
@@ -311,6 +338,8 @@ function CatalogAdminPage() {
             emptyMessage={loading ? 'Cargando productos...' : undefined}
             onEdit={handleEdit}
             onDelete={handleDelete}
+            editingCode={formOpen ? (editing?.codigo ?? null) : null}
+            savedCode={savedCode}
           />
 
           <nav

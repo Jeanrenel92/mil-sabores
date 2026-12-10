@@ -16,6 +16,10 @@ interface ProductTableProps {
   onEdit: (codigo: string) => void
   onDelete: (codigo: string) => void
   emptyMessage?: string
+  /** Código del producto abierto en el formulario. */
+  editingCode?: string | null
+  /** Código del producto recién guardado. */
+  savedCode?: string | null
 }
 
 function ProductTable({
@@ -23,6 +27,8 @@ function ProductTable({
   onEdit,
   onDelete,
   emptyMessage = 'No se encontraron productos.',
+  editingCode = null,
+  savedCode = null,
 }: ProductTableProps) {
   return (
     <div className="productTable">
@@ -51,6 +57,13 @@ function ProductTable({
                 product={product}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                highlight={
+                  product.codigo === editingCode
+                    ? 'editing'
+                    : product.codigo === savedCode
+                      ? 'saved'
+                      : undefined
+                }
               />
             ))
           )}

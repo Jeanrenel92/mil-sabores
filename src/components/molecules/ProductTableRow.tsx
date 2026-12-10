@@ -7,6 +7,8 @@ interface ProductTableRowProps {
   product: Product
   onEdit: (codigo: string) => void
   onDelete: (codigo: string) => void
+  /** 'editing': el producto está abierto en el formulario; 'saved': se acaba de guardar. */
+  highlight?: 'editing' | 'saved'
 }
 
 const priceFormatter = new Intl.NumberFormat('es-CL', {
@@ -19,9 +21,21 @@ function ProductTableRow({
   product,
   onEdit,
   onDelete,
+  highlight,
 }: ProductTableRowProps) {
+  const classes = [
+    'productTableRow',
+    highlight ? `productTableRow--${highlight}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <tr className="productTableRow">
+    <tr
+      className={classes}
+      data-codigo={product.codigo}
+      aria-current={highlight === 'editing' ? 'true' : undefined}
+    >
       <td className="productTableRow__cell">
         <div className="productTableRow__image">
           <Image
@@ -53,6 +67,7 @@ function ProductTableRow({
           <Button
             variant="pink"
             className="productTableRow__button"
+            data-accion="editar"
             onClick={() => onEdit(product.codigo)}
           >
             Editar
