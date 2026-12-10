@@ -15,21 +15,25 @@ const CartPage = () => {
     const [procesando, setProcesando] = useState(false);
     const [error, setError] = useState('');
     // Es el primer pedido si el usuario no tiene ninguno que no esté cancelado (igual que el backend).
-    const [esPrimerPedido, setEsPrimerPedido] = useState(false);
+    // Se guarda junto al id del usuario para no mostrar el descuento de otra sesión.
+    const [primerPedido, setPrimerPedido] = useState<{ id: number; primero: boolean } | null>(null);
+    const usuarioId = usuario?.id;
 
     useEffect(() => {
-        if (!usuario) return;
+        if (usuarioId === undefined) return;
         let activo = true;
         getMyOrders()
             .then((pedidos) => {
-                if (activo) setEsPrimerPedido(!pedidos.some((p) => p.estado !== 'CANCELADO'));
+                if (activo) setPrimerPedido({ id: usuarioId, primero: !pedidos.some((p) => p.estado !== 'CANCELADO') });
             })
-            // Si no se puede consultar, no se promete un descuento.
-            .catch(() => activo && setEsPrimerPedido(false));
+            .catch(() => {
+                // Si no se puede consultar, no se promete un descuento.
+                if (activo) setPrimerPedido({ id: usuarioId, primero: false });
+            });
         return () => {
             activo = false;
         };
-    }, [usuario]);
+    }, [usuarioId]);
 
     const completeOrder = async () => {
         setError('');
@@ -46,7 +50,7 @@ const CartPage = () => {
                 items.map(({ producto, cantidad }) => ({ codigo: producto.codigo, cantidad })),
             );
             clearCart();
-            setEsPrimerPedido(false);
+            if (usuarioId !== undefined) setPrimerPedido({ id: usuarioId, primero: false });
             setPedido(creado);
         } catch (e) {
             setError(e instanceof ApiError ? e.message : 'No se pudo completar el pedido.');
@@ -59,7 +63,7 @@ const CartPage = () => {
         (acc, item) => acc + item.producto.precio * item.cantidad,
         0,
     );
-    const conDescuento = Boolean(usuario) && esPrimerPedido && items.length > 0;
+    const conDescuento = usuarioId !== undefined && primerPedido?.id === usuarioId && primerPedido.primero && items.length > 0;
     // Mismo redondeo que el backend.
     const descuento = conDescuento ? Math.round(subtotal * 0.1) : 0;
     const total = subtotal - descuento;

@@ -5,6 +5,7 @@ import Login from '../src/components/Login'
 import CartPage from '../src/pages/client/CartPage'
 import CatalogPage from '../src/pages/client/CatalogPage'
 import ClientLayout from '../src/templates/ClientLayout'
+import { useAuth } from '../src/context/useAuth'
 import { fakeApi } from './support/fakeApi'
 import { renderConSesion } from './support/render'
 
@@ -14,12 +15,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function EntrarComoBea() {
+  const { login } = useAuth()
+  return <button type="button" onClick={() => login('bea@gmail.com', 'clave1')}>Entrar como Bea</button>
+}
+
 function renderShop(initialEntry = '/catalogo') {
   return renderConSesion(
     <Routes>
       <Route element={<ClientLayout />}>
         <Route path="/catalogo" element={<CatalogPage />} />
-        <Route path="/carrito" element={<CartPage />} />
+        <Route path="/carrito" element={<><CartPage /><EntrarComoBea /></>} />
         <Route path="/login" element={<Login />} />
       </Route>
     </Routes>,
@@ -163,6 +169,31 @@ describe('Carrito de compras', () => {
 
     expect(screen.queryByText(/Descuento de bienvenida/)).toBeNull()
     expect(screen.getByText('Total del pedido:')).toBeTruthy()
+  })
+
+  it('no muestra el descuento de un usuario a otro mientras llega la respuesta del nuevo', async () => {
+    fakeApi.agregarCliente()
+    const bea = fakeApi.agregarCliente({ correo: 'bea@gmail.com', run: '190110230', nombre: 'Bea' })
+    fakeApi.estado.pedidos.push({
+      id: 1, usuarioId: bea.id, fecha: new Date().toISOString(), estado: 'PENDIENTE',
+      subtotal: 1000, descuento: 0, total: 1000, detalles: [],
+    })
+    fakeApi.conSesion('ana@gmail.com')
+    renderShop()
+    await agregarTortaDeChocolate()
+    fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+    expect(await screen.findByText('Descuento de bienvenida (10 %):')).toBeTruthy()
+
+    // La consulta de pedidos de Bea queda pendiente.
+    const respuesta = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).endsWith('/api/pedidos/mios') ? new Promise<Response>(() => {}) : respuesta(input, init),
+    )
+    // Sin pasar por otra ruta: el carrito sigue montado cuando cambia el usuario.
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar como Bea' }))
+    await screen.findByText('Hola, Bea')
+
+    expect(screen.queryByText(/Descuento de bienvenida/)).toBeNull()
   })
 
   it('actualiza el carrito guardado con los precios vigentes de la API', async () => {
