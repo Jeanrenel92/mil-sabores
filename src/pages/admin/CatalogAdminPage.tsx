@@ -3,11 +3,12 @@ import { images } from '../../assets/image'
 import Button from '../../components/atoms/Button'
 import type { SelectOption } from '../../components/atoms/Select'
 import SectionHeader from '../../components/molecules/SectionHeader'
+import CategoryManager from '../../components/organisms/CategoryManager'
 import ProductFilters from '../../components/organisms/ProductFilters'
 import ProductForm, { type ProductFormErrors } from '../../components/organisms/ProductForm'
 import ProductTable from '../../components/organisms/ProductTable'
 import { ApiError } from '../../services/api'
-import { getCategories } from '../../services/categoryService'
+import { createCategory, deleteCategory, getCategories, updateCategory } from '../../services/categoryService'
 import {
   createProduct,
   deleteProduct,
@@ -120,6 +121,34 @@ function CatalogAdminPage() {
     }
   }
 
+  const handleCreateCategory = async (nombre: string) => {
+    const created = await createCategory(nombre)
+    setCategories((current) => [...current, created])
+  }
+
+  const handleRenameCategory = async (id: number, nombre: string) => {
+    const updated = await updateCategory(id, nombre)
+    const previous = categories.find((c) => c.id === id)
+    setCategories((current) => current.map((c) => (c.id === id ? updated : c)))
+    // Los productos guardan el nombre de su categoría: se actualiza para que tabla y filtro coincidan.
+    setProducts((current) =>
+      current.map((p) => (p.categoriaId === id ? { ...p, categoria: updated.nombre } : p)),
+    )
+    if (previous && category === previous.nombre) setCategory(updated.nombre)
+  }
+
+  const handleDeleteCategory = async (id: number) => {
+    await deleteCategory(id)
+    const removed = categories.find((c) => c.id === id)
+    setCategories((current) => current.filter((c) => c.id !== id))
+    if (removed && category === removed.nombre) setCategory('')
+  }
+
+  const productCounts: Record<number, number> = {}
+  for (const product of products) {
+    productCounts[product.categoriaId] = (productCounts[product.categoriaId] ?? 0) + 1
+  }
+
   const handleSubmit = async (input: ProductInput) => {
     setServerErrors({})
     setSaving(true)
@@ -202,6 +231,14 @@ function CatalogAdminPage() {
             </span>
           </article>
         </div>
+
+        <CategoryManager
+          categories={categories}
+          productCounts={productCounts}
+          onCreate={handleCreateCategory}
+          onRename={handleRenameCategory}
+          onDelete={handleDeleteCategory}
+        />
 
         <section
           className="catalogAdminPage__productPanel"

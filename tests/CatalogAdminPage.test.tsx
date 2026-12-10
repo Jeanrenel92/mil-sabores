@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CatalogAdminPage from '../src/pages/admin/CatalogAdminPage'
 import { ADMIN, fakeApi } from './support/fakeApi'
@@ -193,5 +193,74 @@ describe('Administración del catálogo', () => {
 
     expect(await screen.findByText(/se desactivó en lugar de eliminarse/)).toBeTruthy()
     expect(within(fila).getByText('Inactivo')).toBeTruthy()
+  })
+
+  describe('categorías', () => {
+    const seccion = () => within(screen.getByRole('region', { name: 'Categorías' }))
+
+    it('crea una categoría y la ofrece en el formulario de productos', async () => {
+      await renderPagina()
+
+      fireEvent.change(seccion().getByLabelText('Nombre de la nueva categoría'), { target: { value: '  Galletas ' } })
+      fireEvent.click(seccion().getByRole('button', { name: 'Agregar categoría' }))
+
+      expect(await seccion().findByText('Galletas')).toBeTruthy()
+      expect(seccion().getByText('0 productos')).toBeTruthy()
+      expect(fakeApi.estado.categorias.some((c) => c.nombre === 'Galletas')).toBe(true)
+    })
+
+    it('muestra la cantidad de productos de cada categoría, incluidos los inactivos', async () => {
+      fakeApi.estado.productos[0].activo = false
+      await renderPagina()
+
+      const total = fakeApi.estado.productos.filter((p) => p.categoriaId === 1).length
+      const fila = seccion().getByText('Tortas Cuadradas').closest('li')!
+      expect(within(fila).getByText(`${total} productos`)).toBeTruthy()
+    })
+
+    it('renombra una categoría y la tabla refleja el nuevo nombre', async () => {
+      await renderPagina()
+
+      fireEvent.click(seccion().getByRole('button', { name: 'Renombrar Tortas Cuadradas' }))
+      fireEvent.change(seccion().getByLabelText('Nuevo nombre de Tortas Cuadradas'), { target: { value: 'Tortas Grandes' } })
+      fireEvent.click(seccion().getByRole('button', { name: 'Guardar' }))
+
+      expect(await seccion().findByText('Tortas Grandes')).toBeTruthy()
+      const fila = screen.getByText('Torta Cuadrada de Chocolate').closest('tr')!
+      expect(within(fila).getByText('Tortas Grandes')).toBeTruthy()
+      expect(screen.queryByText('Tortas Cuadradas')).toBeNull()
+      expect(fakeApi.estado.categorias[0].nombre).toBe('Tortas Grandes')
+    })
+
+    it('rechaza un nombre repetido sin llamar a la API', async () => {
+      await renderPagina()
+
+      fireEvent.change(seccion().getByLabelText('Nombre de la nueva categoría'), { target: { value: ' tortas cuadradas ' } })
+      fireEvent.click(seccion().getByRole('button', { name: 'Agregar categoría' }))
+
+      expect(seccion().getByText('Ya existe una categoría con ese nombre.')).toBeTruthy()
+      expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/categorias')).toBe(false)
+    })
+
+    it('muestra el error del backend al eliminar una categoría con productos', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      await renderPagina()
+
+      fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Tortas Cuadradas' }))
+
+      expect(await seccion().findByText('No se puede eliminar una categoría que tiene productos.')).toBeTruthy()
+      expect(seccion().getByText('Tortas Cuadradas')).toBeTruthy()
+    })
+
+    it('elimina una categoría vacía tras confirmar', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      fakeApi.estado.categorias.push({ id: 50, nombre: 'Vacía' })
+      await renderPagina()
+
+      fireEvent.click(seccion().getByRole('button', { name: 'Eliminar categoría Vacía' }))
+
+      await waitFor(() => expect(seccion().queryByText('Vacía')).toBeNull())
+      expect(fakeApi.estado.categorias.some((c) => c.id === 50)).toBe(false)
+    })
   })
 })

@@ -1,0 +1,83 @@
+.categoryManager {
+    margin-bottom: 22px;
+    padding: 20px;
+    border: 1px solid var(--borde-suave);
+    border-radius: var(--radio-lg);
+    background: var(--blanco);
+    box-shadow: var(--sombra-card);
+}
+
+.categoryManager__heading {
+    margin-bottom: 16px;
+}
+
+.categoryManager__title {
+    margin-bottom: 5px;
+    color: var(--texto);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.categoryManager__description {
+    color: var(--placeholder);
+    font-size: 0.88rem;
+}
+
+.categoryManager__error {
+    margin-bottom: 12px;
+}
+
+.categoryManager__list {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.categoryManager__item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--borde-suave);
+    border-radius: var(--radio-md);
+}
+
+.categoryManager__name {
+    flex: 1 1 180px;
+    color: var(--texto);
+    font-weight: 700;
+}
+
+.categoryManager__count {
+    color: var(--placeholder);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.categoryManager__actions,
+.categoryManager__editForm,
+.categoryManager__newForm {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.categoryManager__editForm {
+    flex: 1 1 100%;
+}
+
+.categoryManager__editForm .input,
+.categoryManager__newForm .input {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 700px) {
+    .categoryManager__editForm,
+    .categoryManager__newForm {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
