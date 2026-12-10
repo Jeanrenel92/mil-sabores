@@ -82,7 +82,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         )
       })
       .catch(() => {
-        // Sin conexión se mantiene la copia guardada; el backend valida al pagar.
+        // Sin conexión se mantiene la copia guardada; el backend valida al confirmar el pedido.
       })
     return () => {
       activo = false

@@ -67,13 +67,13 @@ describe('Carrito de compras', () => {
     expect(screen.getByText(/Tu carrito está vacío/)).toBeTruthy()
   })
 
-  it('pagar sin sesión lleva al login', async () => {
+  it('confirmar sin sesión lleva al login', async () => {
     renderShop()
     await agregarTortaDeChocolate()
     fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
 
-    expect(screen.getByText(/Inicia sesión para pagar/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Proceder al pago' }))
+    expect(screen.getByText(/Inicia sesión para confirmar tu pedido/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy()
     expect(fakeApi.estado.pedidos).toHaveLength(0)
@@ -87,11 +87,12 @@ describe('Carrito de compras', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
     await screen.findByText('Hola, Ana')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Proceder al pago' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
-    expect(await screen.findByRole('alertdialog', { name: '¡Pedido realizado!' })).toBeTruthy()
+    expect(await screen.findByRole('alertdialog', { name: '¡Pedido confirmado!' })).toBeTruthy()
     expect(screen.getByText('Descuento de bienvenida: -$4.500')).toBeTruthy()
-    expect(screen.getByText('Total pagado: $40.500')).toBeTruthy()
+    expect(screen.getByText('Total del pedido: $40.500')).toBeTruthy()
+    expect(screen.getByText(/pendiente de pago y confirmación de la tienda/)).toBeTruthy()
     expect(screen.getByText(/Tu carrito está vacío/)).toBeTruthy()
 
     // Solo se enviaron códigos y cantidades: el precio lo puso el servidor.
@@ -101,6 +102,67 @@ describe('Carrito de compras', () => {
     await waitFor(() => {
       expect(localStorage.getItem('milSabores_carrito')).toBe('[]')
     })
+  })
+
+  it('muestra el descuento de bienvenida estimado antes de confirmar el primer pedido', async () => {
+    fakeApi.agregarCliente()
+    fakeApi.conSesion('ana@gmail.com')
+    renderShop()
+    await agregarTortaDeChocolate()
+    fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+
+    expect(await screen.findByText('Descuento de bienvenida (10 %):')).toBeTruthy()
+    expect(screen.getByText('-$4.500')).toBeTruthy()
+    expect(screen.getByText('Total estimado:')).toBeTruthy()
+    expect(screen.getByText('$40.500', { selector: 'h4' })).toBeTruthy()
+  })
+
+  it('no muestra descuento si ya tiene pedidos, y los cancelados no cuentan', async () => {
+    const ana = fakeApi.agregarCliente()
+    fakeApi.conSesion('ana@gmail.com')
+    const pedido = { usuarioId: ana.id, fecha: new Date().toISOString(), subtotal: 1000, descuento: 0, total: 1000, detalles: [] }
+    fakeApi.estado.pedidos.push({ ...pedido, id: 1, estado: 'PENDIENTE' })
+    renderShop()
+    await agregarTortaDeChocolate()
+    fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+    await screen.findByText('Hola, Ana')
+    await waitFor(() => expect(fakeApi.llamadas().some((l) => l.ruta === '/api/pedidos/mios')).toBe(true))
+
+    expect(screen.queryByText(/Descuento de bienvenida/)).toBeNull()
+    expect(screen.getByText('$45.000', { selector: 'h4' })).toBeTruthy()
+  })
+
+  it('el descuento reaparece si el único pedido está cancelado', async () => {
+    const ana = fakeApi.agregarCliente()
+    fakeApi.conSesion('ana@gmail.com')
+    fakeApi.estado.pedidos.push({
+      id: 1, usuarioId: ana.id, fecha: new Date().toISOString(), estado: 'CANCELADO',
+      subtotal: 1000, descuento: 0, total: 1000, detalles: [],
+    })
+    renderShop()
+    await agregarTortaDeChocolate()
+    fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+
+    expect(await screen.findByText('Descuento de bienvenida (10 %):')).toBeTruthy()
+  })
+
+  it('si no puede consultar los pedidos, no muestra descuento', async () => {
+    fakeApi.agregarCliente()
+    fakeApi.conSesion('ana@gmail.com')
+    const respuesta = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).endsWith('/api/pedidos/mios')
+        ? Promise.resolve(new Response(JSON.stringify({ mensaje: 'Falla' }), { status: 500 }))
+        : respuesta(input, init),
+    )
+    renderShop()
+    await agregarTortaDeChocolate()
+    fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+    await screen.findByText('Hola, Ana')
+    await waitFor(() => expect(fakeApi.llamadas().some((l) => l.ruta === '/api/pedidos/mios')).toBe(true))
+
+    expect(screen.queryByText(/Descuento de bienvenida/)).toBeNull()
+    expect(screen.getByText('Total del pedido:')).toBeTruthy()
   })
 
   it('actualiza el carrito guardado con los precios vigentes de la API', async () => {

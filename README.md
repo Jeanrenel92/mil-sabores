@@ -75,8 +75,8 @@ Para apuntar a otro servidor se puede definir `VITE_API_URL`.
 - `RequireAuth` protege las rutas: `/admin/*` solo para `ADMIN` y `/mis-pedidos` para cualquier
   usuario con sesion. El encabezado muestra u oculta acciones segun el rol. La seguridad real la
   aplica el backend (responde `401`/`403`).
-- El carrito sigue en `localStorage` hasta pagar; al pagar se crea un pedido en el backend, que
-  calcula precios, descuento y total.
+- El carrito sigue en `localStorage` hasta confirmar el pedido; al confirmarlo se crea un pedido
+  pendiente en el backend, que calcula precios, descuento y total.
 
 Cuenta administradora inicial (la crea el backend): `admin@duoc.cl` / `admin123`.
 

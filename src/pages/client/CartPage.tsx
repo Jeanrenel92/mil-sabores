@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { useCart } from '../../context/useCart';
 import { ApiError } from '../../services/api';
-import { createOrder } from '../../services/orderService';
+import { createOrder, getMyOrders } from '../../services/orderService';
 import type { Order } from '../../types/order';
 import '../../styles/client/cartPage.css';
 
@@ -14,10 +14,26 @@ const CartPage = () => {
     const [pedido, setPedido] = useState<Order | null>(null);
     const [procesando, setProcesando] = useState(false);
     const [error, setError] = useState('');
+    // Es el primer pedido si el usuario no tiene ninguno que no esté cancelado (igual que el backend).
+    const [esPrimerPedido, setEsPrimerPedido] = useState(false);
+
+    useEffect(() => {
+        if (!usuario) return;
+        let activo = true;
+        getMyOrders()
+            .then((pedidos) => {
+                if (activo) setEsPrimerPedido(!pedidos.some((p) => p.estado !== 'CANCELADO'));
+            })
+            // Si no se puede consultar, no se promete un descuento.
+            .catch(() => activo && setEsPrimerPedido(false));
+        return () => {
+            activo = false;
+        };
+    }, [usuario]);
 
     const completeOrder = async () => {
         setError('');
-        // Pagar exige sesión: se vuelve al carrito después de iniciarla.
+        // Confirmar el pedido exige sesión: se vuelve al carrito después de iniciarla.
         if (!usuario) {
             navigate('/login', { state: { from: '/carrito' } });
             return;
@@ -30,6 +46,7 @@ const CartPage = () => {
                 items.map(({ producto, cantidad }) => ({ codigo: producto.codigo, cantidad })),
             );
             clearCart();
+            setEsPrimerPedido(false);
             setPedido(creado);
         } catch (e) {
             setError(e instanceof ApiError ? e.message : 'No se pudo completar el pedido.');
@@ -38,10 +55,14 @@ const CartPage = () => {
         }
     };
 
-    const total = items.reduce(
+    const subtotal = items.reduce(
         (acc, item) => acc + item.producto.precio * item.cantidad,
         0,
     );
+    const conDescuento = Boolean(usuario) && esPrimerPedido && items.length > 0;
+    // Mismo redondeo que el backend.
+    const descuento = conDescuento ? Math.round(subtotal * 0.1) : 0;
+    const total = subtotal - descuento;
 
     return (
         <section className="container my-5" style={{ minHeight: '50vh' }}>
@@ -111,13 +132,25 @@ const CartPage = () => {
                         <div className="card-body p-4">
                             <h5 className="fw-bold border-bottom pb-3 mb-3">Resumen de la orden</h5>
                             
+                            {conDescuento && (
+                                <>
+                                    <div className="d-flex justify-content-between mb-2">
+                                        <span>Subtotal:</span>
+                                        <span>${subtotal.toLocaleString('es-CL')}</span>
+                                    </div>
+                                    <div className="d-flex justify-content-between mb-3 text-success">
+                                        <span>Descuento de bienvenida (10 %):</span>
+                                        <span>-${descuento.toLocaleString('es-CL')}</span>
+                                    </div>
+                                </>
+                            )}
                             <div className="d-flex justify-content-between mb-4">
-                                <span className="fs-5">Total a pagar:</span>
+                                <span className="fs-5">{conDescuento ? 'Total estimado:' : 'Total del pedido:'}</span>
                                 <h4 className="text-danger fw-bold mb-0">${total.toLocaleString('es-CL')}</h4>
                             </div>
                             
                             {!usuario && items.length > 0 && (
-                                <p className="small text-muted">Inicia sesión para pagar. Tu primer pedido tiene 10 % de descuento.</p>
+                                <p className="small text-muted">Inicia sesión para confirmar tu pedido. Tu primer pedido tiene 10 % de descuento.</p>
                             )}
                             {error && (
                                 <div className="alert alert-danger py-2" role="alert">{error}</div>
@@ -128,7 +161,7 @@ const CartPage = () => {
                                 disabled={items.length === 0 || procesando}
                                 onClick={completeOrder}
                             >
-                                {procesando ? 'Procesando...' : 'Proceder al pago'}
+                                {procesando ? 'Procesando...' : 'Confirmar pedido'}
                             </button>
                             <Link to="/catalogo" className="btn btn-outline-secondary w-100 mt-3 fw-bold">
                                 Seguir comprando
@@ -151,12 +184,12 @@ const CartPage = () => {
                         onClick={(event) => event.stopPropagation()}
                     >
                         <i className="bi bi-check-circle-fill" aria-hidden="true" />
-                        <h2 id="checkoutConfirmation-title">¡Pedido realizado!</h2>
-                        <p>Tu pedido N° {pedido.id} se ha realizado correctamente. Gracias por tu compra.</p>
+                        <h2 id="checkoutConfirmation-title">¡Pedido confirmado!</h2>
+                        <p>Tu pedido N° {pedido.id} quedó registrado y está pendiente de pago y confirmación de la tienda.</p>
                         {pedido.descuento > 0 && (
                             <p className="mb-1">Descuento de bienvenida: -${pedido.descuento.toLocaleString('es-CL')}</p>
                         )}
-                        <p className="fw-bold">Total pagado: ${pedido.total.toLocaleString('es-CL')}</p>
+                        <p className="fw-bold">Total del pedido: ${pedido.total.toLocaleString('es-CL')}</p>
                         <div className="d-flex gap-2 justify-content-center">
                             <button
                                 type="button"
