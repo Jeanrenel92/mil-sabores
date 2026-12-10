@@ -8,14 +8,22 @@
     background-color: var(--crema);
 }
 
+/* Escritorio: marca | enlaces | carrito, y las acciones de cuenta debajo, a la derecha. */
 .header__inner {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "brand menu cart"
+        "brand extras extras";
     align-items: center;
-    justify-content: space-between;
+    column-gap: 4px;
+    row-gap: 10px;
     min-height: 90px;
+    padding: 4px 0;
 }
 
 .header__brand {
+    grid-area: brand;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -31,14 +39,13 @@
 }
 
 .header__nav {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 10px;
+    grid-area: menu;
 }
 
 .header__menu {
     display: flex;
+    margin: 0;
+    padding: 0;
     align-items: center;
     gap: 4px;
     list-style: none;
@@ -47,6 +54,21 @@
 .header__menu li {
     display: flex;
     align-items: center;
+}
+
+.header__cart {
+    grid-area: cart;
+    display: flex;
+    align-items: center;
+}
+
+.header__extras {
+    grid-area: extras;
+    justify-self: end;
+}
+
+.header__toggle {
+    display: none;
 }
 
 .header__cartLink {
@@ -82,48 +104,104 @@
     padding: 10px 18px;
 }
 
-@media (max-width: 1100px) {
-    .header__inner {
-        flex-direction: column;
-        gap: 18px;
-        padding: 20px 0;
+/* Móvil y tablet: los enlaces y las acciones quedan tras el botón hamburguesa; el carrito siempre visible. */
+@media (max-width: 991.98px) {
+    .header {
+        min-height: 0;
     }
 
-    .header__nav {
-        align-items: center;
-        flex-wrap: wrap;
+    .header__inner {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "brand cart toggle"
+            "menu menu menu"
+            "extras extras extras";
+        column-gap: 8px;
+        row-gap: 0;
+        min-height: 0;
+        padding: 8px 0;
+    }
+
+    .header__toggle {
+        grid-area: toggle;
+        display: inline-grid;
+        width: 44px;
+        height: 44px;
+        place-items: center;
+        border: 1px solid var(--chocolate);
+        border-radius: 50%;
+        background: var(--blanco);
+        color: var(--chocolate);
+        font-size: 1.4rem;
+        cursor: pointer;
+    }
+
+    .header__toggle:focus-visible {
+        outline: 3px solid var(--rosa);
+        outline-offset: 2px;
+    }
+
+    .header__cart {
         justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .header__nav,
+    .header__extras {
+        display: none;
+    }
+
+    .header--open .header__nav {
+        display: block;
+        padding-top: 10px;
+    }
+
+    .header--open .header__extras {
+        display: block;
+        justify-self: stretch;
+        padding: 10px 0 6px;
+    }
+
+    .header--open .header__menu {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+    }
+
+    .header--open .header__menu .navLink {
+        padding: 12px 10px;
     }
 
     .header__actions {
-        justify-content: center;
-    }
-}
-
-@media (max-width: 700px) {
-    .header__inner {
-        gap: 12px;
-        padding: 15px 0;
-    }
-
-    .header__menu {
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: flex-start;
+    }
+
+    .logo__image {
+        width: 44px;
+        height: 44px;
     }
 }
+
 
 /* Encabezado sin enlaces (panel admin): una sola fila, compacta y alineada al centro. */
+.header--simple {
+    min-height: 90px;
+}
+
 .header--simple .header__inner {
-    flex-direction: row;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 16px;
+    min-height: 90px;
     padding: 0;
 }
 
-.header--simple .header__nav {
-    flex-direction: row;
+.header--simple .header__extras {
+    display: block;
     flex: 0 0 auto;
-    align-items: center;
-    gap: 0;
 }
 
 .header--simple .logo {
