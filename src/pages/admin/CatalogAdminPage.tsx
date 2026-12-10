@@ -7,10 +7,10 @@ import ProductFilters from '../../components/organisms/ProductFilters'
 import ProductForm, { type ProductFormErrors } from '../../components/organisms/ProductForm'
 import ProductTable from '../../components/organisms/ProductTable'
 import { ApiError } from '../../services/api'
+import { getCategories } from '../../services/categoryService'
 import {
   createProduct,
   deleteProduct,
-  getCategories,
   getProducts,
   updateProduct,
 } from '../../services/productService'

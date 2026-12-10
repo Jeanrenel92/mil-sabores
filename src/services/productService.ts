@@ -75,7 +75,3 @@ export async function deleteProduct(codigo: string): Promise<Product | null> {
   )
   return resultado ? desdeApi(resultado) : null
 }
-
-export function getCategories(): Promise<Category[]> {
-  return apiRequest<Category[]>('/api/categorias')
-}

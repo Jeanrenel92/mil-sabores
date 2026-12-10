@@ -191,6 +191,48 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
   // --- Categorías y productos ---------------------------------------------
   if (ruta === '/api/categorias' && metodo === 'GET') return json(200, estado.categorias)
 
+  const nombreInvalido = (nombre: unknown) => {
+    const limpio = typeof nombre === 'string' ? nombre.trim() : ''
+    if (limpio === '') return error(400, 'Hay datos inválidos en la solicitud.', { nombre: 'El nombre es obligatorio.' })
+    if (limpio.length > 60) {
+      return error(400, 'Hay datos inválidos en la solicitud.', { nombre: 'El nombre no puede superar los 60 caracteres.' })
+    }
+    return null
+  }
+  const nombreRepetido = (nombre: string, exceptoId?: number) =>
+    estado.categorias.some((c) => c.id !== exceptoId && c.nombre.toLowerCase() === nombre.trim().toLowerCase())
+
+  if (ruta === '/api/categorias' && metodo === 'POST') {
+    const rechazo = requiereAdmin() ?? nombreInvalido(body.nombre)
+    if (rechazo) return rechazo
+    if (nombreRepetido(body.nombre)) return error(409, 'Ya existe una categoría con ese nombre.')
+    const nueva = { id: estado.secuencia++, nombre: String(body.nombre).trim() }
+    estado.categorias.push(nueva)
+    return json(201, nueva)
+  }
+  const categoriaMatch = ruta.match(/^\/api\/categorias\/(\d+)$/)
+  if (categoriaMatch) {
+    const rechazo = requiereAdmin()
+    if (rechazo) return rechazo
+    const id = Number(categoriaMatch[1])
+    const categoria = estado.categorias.find((c) => c.id === id)
+    if (!categoria) return error(404, `No existe la categoría ${id}.`)
+    if (metodo === 'PUT') {
+      const invalido = nombreInvalido(body.nombre)
+      if (invalido) return invalido
+      if (nombreRepetido(body.nombre, id)) return error(409, 'Ya existe una categoría con ese nombre.')
+      categoria.nombre = String(body.nombre).trim()
+      return json(200, categoria)
+    }
+    if (metodo === 'DELETE') {
+      if (estado.productos.some((p) => p.categoriaId === id)) {
+        return error(409, 'No se puede eliminar una categoría que tiene productos.')
+      }
+      estado.categorias = estado.categorias.filter((c) => c.id !== id)
+      return json(204)
+    }
+  }
+
   if (ruta === '/api/productos' && metodo === 'GET') {
     const incluirInactivos = url.searchParams.get('incluirInactivos') === 'true'
     if (incluirInactivos) {
