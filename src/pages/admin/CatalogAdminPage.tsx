@@ -26,7 +26,11 @@ const imageOptions: SelectOption[] = Object.entries(images.productos)
 
 const PAGE_SIZE = 10
 
-const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'descripcion', 'imagen']
+const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'descripcion', 'imagen'] as const satisfies readonly (keyof ProductFormErrors)[]
+
+function isProductField(field: string): field is (typeof PRODUCT_FIELDS)[number] {
+  return (PRODUCT_FIELDS as readonly string[]).includes(field)
+}
 
 /**
  * Pasa los errores de la API al formulario. Dos campos se llaman distinto allá
@@ -38,14 +42,14 @@ function mapProductErrors(error: ApiError): { errors: ProductFormErrors; general
     const name = field === 'categoriaId' ? 'categoria' : field === 'imagenUrl' ? 'imagen' : field
     renamed[name] = message
   }
-  const errors: Record<string, string> = {}
+  const errors: ProductFormErrors = {}
   const general: string[] = []
   for (const [field, message] of Object.entries(renamed)) {
-    if (PRODUCT_FIELDS.includes(field)) errors[field] = message
+    if (isProductField(field)) errors[field] = message
     else general.push(message)
   }
   if (Object.keys(renamed).length === 0) general.push(error.message)
-  return { errors: errors as ProductFormErrors, general: general.join(' ') }
+  return { errors, general: general.join(' ') }
 }
 
 function CatalogAdminPage() {

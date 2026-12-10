@@ -32,7 +32,6 @@ interface ProductFormValues {
 
 export type ProductFormErrors = Partial<Record<Exclude<keyof ProductFormValues, 'activo'>, string>>
 
-
 const emptyValues: ProductFormValues = {
   codigo: '',
   categoria: '',
@@ -111,6 +110,7 @@ function ProductForm({
 
     if (code === '') {
       newErrors.codigo = 'El código es obligatorio.'
+    // Solo al crear: al editar el código es de solo lectura y no se puede corregir.
     } else if (!isEditing && !PRODUCTO_CODIGO_REGEX.test(code)) {
       newErrors.codigo = 'El código debe tener de 2 a 20 letras, números o guiones.'
     } else if (code !== product?.codigo && existingCodes.includes(code)) {
