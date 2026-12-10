@@ -79,6 +79,10 @@
     color: var(--chocolate);
 }
 
+.adminDashboard__menuButton {
+    display: none;
+}
+
 .adminDashboard__main {
     flex: 1;
     min-width: 0;
@@ -108,20 +112,48 @@
     }
 
     .adminDashboard__heading {
-        padding: 0 6px 9px;
+        display: none;
+    }
+
+    .adminDashboard__menuButton {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: var(--radio-sm);
+        background: transparent;
+        color: var(--chocolate-oscuro);
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .adminDashboard__menuButton i {
+        font-size: 1.3rem;
+    }
+
+    .adminDashboard__menuButton:focus-visible {
+        outline: 3px solid var(--rosa);
+        outline-offset: 2px;
     }
 
     .adminDashboard__nav {
-        display: flex;
+        display: none;
         margin-top: 6px;
-        overflow-x: auto;
+        padding-top: 6px;
+        border-top: 1px solid var(--borde-suave);
+    }
+
+    .adminDashboard__nav--open {
+        display: grid;
     }
 
     .adminDashboard__link {
-        flex: 0 0 auto;
-        min-height: 40px;
-        padding: 6px 8px;
-        white-space: nowrap;
+        min-height: 44px;
+        padding: 8px 10px;
     }
 }
 

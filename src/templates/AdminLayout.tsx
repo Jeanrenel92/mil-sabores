@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import AdminIcon from '../components/atoms/AdminIcon'
 import Header from '../components/organisms/Header'
@@ -8,6 +9,20 @@ import '../styles/admin/adminLayout.css'
 function AdminLayout() {
   const navigate = useNavigate()
   const { usuario: sessionUser, logout } = useAuth()
+  // Solo se usa bajo 760px: en escritorio el menú siempre está visible.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [menuOpen])
 
   const handleLogout = async () => {
     await logout()
@@ -38,11 +53,28 @@ function AdminLayout() {
             <span className="adminDashboard__eyebrow">MENÚ PRINCIPAL</span>
           </div>
 
-          <nav className="adminDashboard__nav" aria-label="Administración">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="adminDashboard__menuButton"
+            aria-expanded={menuOpen}
+            aria-controls="admin-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <i className="bi bi-list" aria-hidden="true" />
+            Menú
+          </button>
+
+          <nav
+            id="admin-menu"
+            className={`adminDashboard__nav${menuOpen ? ' adminDashboard__nav--open' : ''}`}
+            aria-label="Administración"
+          >
             {adminHeaderLinks.map((link) => (
               <NavLink
                 key={link.href}
                 to={link.href}
+                onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
                   `adminDashboard__link${isActive ? ' adminDashboard__link--active' : ''}`
                 }

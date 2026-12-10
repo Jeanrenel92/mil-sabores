@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../src/App'
@@ -36,5 +36,50 @@ describe('Menú del panel', () => {
       expect(icono.getAttribute('data-icon')).toBe(link.icon)
       expect(icono.getAttribute('aria-hidden')).toBe('true')
     }
+  })
+
+  describe('menú desplegable en móvil', () => {
+    async function renderPanel() {
+      render(
+        <MemoryRouter initialEntries={['/admin/resumen']}>
+          <App />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('heading', { name: 'Resumen' })
+      return screen.getByRole('button', { name: 'Menú' })
+    }
+
+    it('el botón Menú empieza cerrado y controla la navegación', async () => {
+      const boton = await renderPanel()
+      const nav = screen.getByRole('navigation', { name: 'Administración' })
+
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      expect(boton.getAttribute('aria-controls')).toBe(nav.id)
+      expect(nav.className).not.toContain('adminDashboard__nav--open')
+
+      fireEvent.click(boton)
+      expect(boton.getAttribute('aria-expanded')).toBe('true')
+      expect(nav.className).toContain('adminDashboard__nav--open')
+    })
+
+    it('se cierra al navegar a otra sección', async () => {
+      const boton = await renderPanel()
+      fireEvent.click(boton)
+
+      fireEvent.click(screen.getByRole('link', { name: 'Pedidos' }))
+
+      expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeTruthy()
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('Escape lo cierra y devuelve el foco al botón', async () => {
+      const boton = await renderPanel()
+      fireEvent.click(boton)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(boton)
+    })
   })
 })
