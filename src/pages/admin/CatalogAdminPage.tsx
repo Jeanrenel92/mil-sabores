@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { images } from '../../assets/image'
 import Button from '../../components/atoms/Button'
 import type { SelectOption } from '../../components/atoms/Select'
@@ -63,6 +63,19 @@ function CatalogAdminPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [serverErrors, setServerErrors] = useState<ProductFormErrors>({})
+  const formRef = useRef<HTMLDivElement>(null)
+
+  // Al abrir el formulario (agregar o editar) se lleva la vista hasta él y se enfoca
+  // el primer campo editable, para no tener que subir a buscarlo.
+  useEffect(() => {
+    const contenedor = formRef.current
+    if (!formOpen || !contenedor) return
+    const sinAnimacion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    contenedor.scrollIntoView?.({ behavior: sinAnimacion ? 'auto' : 'smooth', block: 'start' })
+    contenedor
+      .querySelector<HTMLElement>('input:not([readonly]), select, textarea')
+      ?.focus({ preventScroll: true })
+  }, [formOpen, editing])
   const [serverMessage, setServerMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -221,18 +234,20 @@ function CatalogAdminPage() {
         )}
 
         {formOpen && (
-          <ProductForm
-            key={editing?.codigo ?? 'nuevo'}
-            product={editing}
-            categories={categoryOptions}
-            imageOptions={imageOptions}
-            existingCodes={products.map((product) => product.codigo)}
-            onSubmit={handleSubmit}
-            onCancel={closeForm}
-            serverErrors={serverErrors}
-            serverMessage={serverMessage}
-            submitting={saving}
-          />
+          <div ref={formRef} className="catalogAdminPage__form">
+            <ProductForm
+              key={editing?.codigo ?? 'nuevo'}
+              product={editing}
+              categories={categoryOptions}
+              imageOptions={imageOptions}
+              existingCodes={products.map((product) => product.codigo)}
+              onSubmit={handleSubmit}
+              onCancel={closeForm}
+              serverErrors={serverErrors}
+              serverMessage={serverMessage}
+              submitting={saving}
+            />
+          </div>
         )}
 
         <div className="catalogAdminPage__summary">

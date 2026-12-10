@@ -160,6 +160,32 @@ describe('Administración del catálogo', () => {
     expect(await screen.findByText('Ya existe un producto con ese código.')).toBeTruthy()
   })
 
+  it('al editar lleva la vista al formulario y enfoca el primer campo editable', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    await renderPagina()
+
+    const fila = screen.getAllByRole('row')[1]
+    fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+
+    const form = screen.getByRole('form', { name: 'Editar producto' })
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+    expect(scrollIntoView.mock.contexts.at(-1)).toContain(form)
+    // El código es de solo lectura al editar: el foco pasa al siguiente campo.
+    expect(document.activeElement).toBe(screen.getByLabelText('Categoría', { selector: 'select#product-categoria' }))
+  })
+
+  it('al agregar lleva la vista al formulario y enfoca el código', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    await renderPagina()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }))
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(screen.getByLabelText('Código'))
+  })
+
   it('edita sin permitir cambiar el código y elimina tras confirmar', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await renderPagina()
