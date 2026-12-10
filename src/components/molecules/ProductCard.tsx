@@ -1,3 +1,4 @@
+import Tag from '../atoms/Tag';
 import type { Product } from '../../types/product';
 
 interface Props {
@@ -19,6 +20,7 @@ export const ProductCard = ({ producto, mostrarBotones = true, onAgregar, onDeta
                 />
             </div>
             <div className="card-body text-center pb-4">
+                <Tag className="productCard__category">{producto.categoria}</Tag>
                 <h5 className="card-title fw-bold">{producto.nombre}</h5>
                 <p className="card-text text-muted">${producto.precio.toLocaleString('es-CL')}</p>
                 

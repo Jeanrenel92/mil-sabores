@@ -7,3 +7,10 @@
     letter-spacing: 2px;
     text-transform: uppercase;
 }
+
+/* Categoría dentro de una tarjeta de producto: más discreta y pegada al nombre. */
+.tag.productCard__category {
+    margin-bottom: 4px;
+    font-size: 0.72rem;
+    letter-spacing: 1.2px;
+}

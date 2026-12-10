@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import CatalogPage from '../src/pages/client/CatalogPage'
+import CartPreview from '../src/components/organisms/CartPreview'
 import { CartProvider } from '../src/context/CartProvider'
 import { fakeApi } from './support/fakeApi'
 import { renderConSesion } from './support/render'
@@ -20,6 +21,7 @@ function Ubicacion() {
 function renderCatalogo(ruta = '/catalogo') {
   return renderConSesion(
     <CartProvider>
+      <CartPreview />
       <Routes>
         <Route path="/catalogo" element={<CatalogPage />} />
       </Routes>
@@ -100,5 +102,21 @@ describe('Catálogo de la tienda: búsqueda y filtros', () => {
     expect(await screen.findByText(`${total()} productos`)).toBeTruthy()
     expect(screen.getByTestId('ubicacion').textContent).toBe('')
     expect((buscador() as HTMLInputElement).value).toBe('')
+  })
+
+  it('cada tarjeta muestra la categoría del producto', async () => {
+    renderCatalogo('/catalogo?q=vainilla')
+
+    const titulo = await screen.findByRole('heading', { name: 'Torta Circular de Vainilla' })
+    expect(within(titulo.closest('.card') as HTMLElement).getByText('Tortas Circulares')).toBeTruthy()
+  })
+
+  it('al agregar al carrito ya hay retroalimentación visible: se abre la vista previa del carrito', async () => {
+    renderCatalogo('/catalogo?q=vainilla')
+    const titulo = await screen.findByRole('heading', { name: 'Torta Circular de Vainilla' })
+
+    fireEvent.click(within(titulo.closest('.card') as HTMLElement).getByRole('button', { name: '+ Agregar' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Carrito actualizado' })).toBeTruthy()
   })
 })
