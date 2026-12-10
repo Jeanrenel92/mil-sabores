@@ -236,7 +236,7 @@ function CatalogAdminPage() {
             <span className="catalogAdminPage__summaryLabel">Productos en catálogo</span>
             <strong className="catalogAdminPage__summaryValue">{products.length}</strong>
             <span className="catalogAdminPage__summaryDetail">
-              Productos registrados
+              {products.filter((product) => product.activo).length} visibles en la tienda
             </span>
           </article>
           <article className="catalogAdminPage__summaryCard">

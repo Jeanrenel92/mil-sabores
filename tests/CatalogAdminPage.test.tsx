@@ -287,6 +287,14 @@ describe('Administración del catálogo', () => {
   })
 
   describe('visibilidad en la tienda', () => {
+    it('la tarjeta de productos cuenta todos e indica cuántos son visibles', async () => {
+      fakeApi.estado.productos[0].activo = false
+      await renderPagina()
+
+      expect(screen.getByText('Productos en catálogo').parentElement!.textContent).toContain('16')
+      expect(screen.getByText('15 visibles en la tienda')).toBeTruthy()
+    })
+
     it('reactiva un producto inactivo y deja de mostrar la etiqueta', async () => {
       const producto = fakeApi.estado.productos[0]
       producto.activo = false

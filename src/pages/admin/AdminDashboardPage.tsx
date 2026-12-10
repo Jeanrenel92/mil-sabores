@@ -20,8 +20,8 @@ function AdminDashboardPage() {
 
   useEffect(() => {
     let active = true
-    // Productos publicados = los activos que ve la tienda.
-    Promise.all([getProducts(), getCategories()])
+    // El panel es de administradores: se cuentan también los productos no visibles.
+    Promise.all([getProducts({ incluirInactivos: true }), getCategories()])
       .then(([productList, categoryList]) => {
         if (!active) return
         setProducts(productList)
@@ -44,6 +44,7 @@ function AdminDashboardPage() {
           products.length,
       )
     : 0
+  const visibleCount = products.filter((product) => product.activo).length
   const maxCategoryCount = Math.max(1, products.length)
 
   return (
@@ -61,9 +62,11 @@ function AdminDashboardPage() {
 
       <section className="adminOverview__metrics" aria-label="Indicadores del catálogo">
         <article className="adminOverview__metric">
-          <span className="adminOverview__metricLabel">Productos publicados</span>
+          <span className="adminOverview__metricLabel">Productos en catálogo</span>
           <strong className="adminOverview__metricValue">{products.length}</strong>
-          <span className="adminOverview__metricNote">En el catálogo</span>
+          <span className="adminOverview__metricNote">
+            {visibleCount} visibles en la tienda
+          </span>
         </article>
         <article className="adminOverview__metric">
           <span className="adminOverview__metricLabel">Categorías activas</span>
@@ -79,7 +82,9 @@ function AdminDashboardPage() {
           <strong className="adminOverview__metricValue adminOverview__metricValue--price">
             {currencyFormatter.format(averagePrice)}
           </strong>
-          <span className="adminOverview__metricNote">Por producto</span>
+          <span className="adminOverview__metricNote">
+            Por producto, sobre el total del catálogo
+          </span>
         </article>
       </section>
 
@@ -88,7 +93,7 @@ function AdminDashboardPage() {
           <div className="adminOverview__cardHeading">
             <div>
               <h2>Productos por categoría</h2>
-              <p>Distribución de los productos del catálogo.</p>
+              <p>Distribución del total de productos, visibles o no en la tienda.</p>
             </div>
             <span className="adminOverview__cardBadge">
               {products.length} productos
@@ -129,7 +134,7 @@ function AdminDashboardPage() {
             </span>
             <span>
               <strong>Administrar catálogo</strong>
-              <small>Agrega, edita y busca productos</small>
+              <small>Agrega y edita productos y categorías</small>
             </span>
             <span className="adminOverview__shortcutArrow" aria-hidden="true">
               →
