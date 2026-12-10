@@ -306,6 +306,19 @@ describe('Administración del catálogo', () => {
     expect(screen.queryByText('Torta editada')).toBeNull()
   })
 
+  it('Eliminar se distingue de Editar: variante destructiva con ícono de papelera y texto visible', async () => {
+    await renderPagina()
+
+    const fila = screen.getAllByRole('row')[1]
+    const eliminar = within(fila).getByRole('button', { name: 'Eliminar' })
+    const editar = within(fila).getByRole('button', { name: 'Editar' })
+
+    expect(eliminar.className).toContain('button--danger')
+    expect(editar.className).not.toContain('button--danger')
+    expect(eliminar.querySelector('i.bi-trash')?.getAttribute('aria-hidden')).toBe('true')
+    expect(eliminar.textContent).toBe('Eliminar')
+  })
+
   it('un producto con pedidos se marca como inactivo en vez de desaparecer', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const producto = fakeApi.estado.productos[0]

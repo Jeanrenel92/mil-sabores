@@ -77,6 +77,7 @@ function ProductTableRow({
             className="productTableRow__button"
             onClick={() => onDelete(product.codigo)}
           >
+            <i className="bi bi-trash" aria-hidden="true" />
             Eliminar
           </Button>
         </div>

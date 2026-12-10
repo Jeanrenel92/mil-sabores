@@ -46,12 +46,20 @@
 }
 
 .button--danger {
-    background: var(--peligro);
-    color: var(--peligro-texto);
+    gap: 6px;
+    border: 1.5px solid var(--error);
+    background: var(--blanco);
+    color: var(--error);
 }
 
 .button--danger:hover:not(:disabled) {
-    background: var(--peligro-hover);
+    /* Contraste con el texto rojo: 5.4:1 */
+    background: #FDECEA;
+}
+
+.button--danger:focus-visible {
+    outline: 3px solid var(--error);
+    outline-offset: 2px;
 }
 
 .button--cancel {

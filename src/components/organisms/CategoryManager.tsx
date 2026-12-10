@@ -223,6 +223,7 @@ function CategoryManager({
                           disabled={saving}
                           aria-label={`Eliminar categoría ${category.nombre}`}
                         >
+                          <i className="bi bi-trash" aria-hidden="true" />
                           Eliminar
                         </Button>
                       </div>
