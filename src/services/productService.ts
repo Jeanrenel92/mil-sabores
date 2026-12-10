@@ -33,6 +33,7 @@ function haciaApi(p: ProductInput) {
     precio: p.precio,
     descripcion: p.descripcion,
     imagenUrl: p.imagen,
+    activo: p.activo,
   }
 }
 

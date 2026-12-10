@@ -285,4 +285,37 @@ describe('Administración del catálogo', () => {
       expect(screen.getByText(`Mostrando 1-${esperados.length} de ${esperados.length} productos`)).toBeTruthy()
     })
   })
+
+  describe('visibilidad en la tienda', () => {
+    it('reactiva un producto inactivo y deja de mostrar la etiqueta', async () => {
+      const producto = fakeApi.estado.productos[0]
+      producto.activo = false
+      await renderPagina()
+
+      const fila = screen.getByText(producto.nombre).closest('tr')!
+      expect(within(fila).getByText('Inactivo')).toBeTruthy()
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+      const casilla = screen.getByLabelText('Visible en la tienda') as HTMLInputElement
+      expect(casilla.checked).toBe(false)
+      fireEvent.click(casilla)
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(within(fila).queryByText('Inactivo')).toBeNull())
+      expect(producto.activo).toBe(true)
+    })
+
+    it('al crear viene marcada y permite guardar el producto como no visible', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      expect((form.getByLabelText('Visible en la tienda') as HTMLInputElement).checked).toBe(true)
+
+      fireEvent.click(form.getByLabelText('Visible en la tienda'))
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+
+      const fila = (await screen.findByText('Torta con imagen propia')).closest('tr')!
+      expect(within(fila).getByText('Inactivo')).toBeTruthy()
+      expect(fakeApi.estado.productos.find((p) => p.codigo === 'URL01')?.activo).toBe(false)
+    })
+  })
 })

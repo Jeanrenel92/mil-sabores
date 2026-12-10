@@ -19,9 +19,10 @@ interface ProductFormValues {
   precio: string
   descripcion: string
   imagen: string
+  activo: boolean
 }
 
-export type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
+export type ProductFormErrors = Partial<Record<Exclude<keyof ProductFormValues, 'activo'>, string>>
 
 /** Mismas reglas que el backend (Reglas.URL_REGEX y el largo de la columna imagen_url). */
 const URL_IMAGEN = /^https?:\/\/\S+$/
@@ -34,6 +35,7 @@ const emptyValues: ProductFormValues = {
   precio: '',
   descripcion: '',
   imagen: '',
+  activo: true,
 }
 
 function toValues(product: Product | null | undefined): ProductFormValues {
@@ -46,6 +48,7 @@ function toValues(product: Product | null | undefined): ProductFormValues {
     precio: String(product.precio),
     descripcion: product.descripcion,
     imagen: product.imagen,
+    activo: product.activo,
   }
 }
 
@@ -90,7 +93,7 @@ function ProductForm({
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >,
   ) => {
-    const field = event.target.name as keyof ProductFormValues
+    const field = event.target.name as Exclude<keyof ProductFormValues, 'activo'>
     setValues((previous) => ({ ...previous, [field]: event.target.value }))
   }
 
@@ -145,6 +148,7 @@ function ProductForm({
       precio: values.precio.trim(),
       descripcion: values.descripcion.trim(),
       imagen: values.imagen.trim(),
+      activo: values.activo,
     }
 
     const newErrors = validate(cleaned)
@@ -159,6 +163,7 @@ function ProductForm({
       precio: Number(cleaned.precio),
       descripcion: cleaned.descripcion,
       imagen: cleaned.imagen,
+      activo: cleaned.activo,
     })
   }
 
@@ -169,7 +174,7 @@ function ProductForm({
   const mostrarVistaPrevia = URL_IMAGEN.test(urlImagen)
   const vistaPreviaFallida = mostrarVistaPrevia && imagenFallida === urlImagen
 
-  const fieldProps = (name: keyof ProductFormValues) => ({
+  const fieldProps = (name: Exclude<keyof ProductFormValues, 'activo'>) => ({
     id: `product-${name}`,
     name,
     value: values[name],
@@ -296,6 +301,20 @@ function ProductForm({
               </div>
             )}
           </FormField>
+
+          <div className="productForm__field--full form-check">
+            <input
+              id="product-activo"
+              type="checkbox"
+              className="form-check-input"
+              checked={values.activo}
+              onChange={(event) => setValues((previous) => ({ ...previous, activo: event.target.checked }))}
+            />
+            <label htmlFor="product-activo" className="form-check-label">Visible en la tienda</label>
+            <p className="productForm__hint">
+              Si la desmarcas, el producto se guarda pero los clientes no lo ven.
+            </p>
+          </div>
         </div>
 
         <div className="productForm__actions">

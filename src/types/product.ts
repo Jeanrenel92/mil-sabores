@@ -23,4 +23,6 @@ export interface ProductInput {
   precio: number
   descripcion: string
   imagen: string
+  /** false = el producto no se muestra en la tienda. */
+  activo: boolean
 }
