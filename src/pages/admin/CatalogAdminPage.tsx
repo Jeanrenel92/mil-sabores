@@ -59,9 +59,8 @@ function CatalogAdminPage() {
     }
   }, [])
 
-  // El filtro trabaja con el nombre de la categoría; el formulario, con su id.
-  const filterOptions: SelectOption[] = categories.map((c) => ({ value: c.nombre, label: c.nombre }))
-  const formOptions: SelectOption[] = categories.map((c) => ({ value: String(c.id), label: c.nombre }))
+  // Tanto el filtro como el formulario trabajan con el id de la categoría.
+  const categoryOptions: SelectOption[] = categories.map((c) => ({ value: String(c.id), label: c.nombre }))
 
   const text = search.trim().toLowerCase()
   const filteredProducts = products.filter((product) => {
@@ -70,7 +69,7 @@ function CatalogAdminPage() {
       product.nombre.toLowerCase().includes(text) ||
       product.codigo.toLowerCase().includes(text) ||
       product.categoria.toLowerCase().includes(text)
-    const matchesCategory = category === '' || product.categoria === category
+    const matchesCategory = category === '' || String(product.categoriaId) === category
 
     return matchesText && matchesCategory
   })
@@ -128,20 +127,17 @@ function CatalogAdminPage() {
 
   const handleRenameCategory = async (id: number, nombre: string) => {
     const updated = await updateCategory(id, nombre)
-    const previous = categories.find((c) => c.id === id)
     setCategories((current) => current.map((c) => (c.id === id ? updated : c)))
     // Los productos guardan el nombre de su categoría: se actualiza para que tabla y filtro coincidan.
     setProducts((current) =>
       current.map((p) => (p.categoriaId === id ? { ...p, categoria: updated.nombre } : p)),
     )
-    if (previous && category === previous.nombre) setCategory(updated.nombre)
   }
 
   const handleDeleteCategory = async (id: number) => {
     await deleteCategory(id)
-    const removed = categories.find((c) => c.id === id)
     setCategories((current) => current.filter((c) => c.id !== id))
-    if (removed && category === removed.nombre) setCategory('')
+    if (category === String(id)) setCategory('')
   }
 
   const productCounts: Record<number, number> = {}
@@ -203,7 +199,7 @@ function CatalogAdminPage() {
           <ProductForm
             key={editing?.codigo ?? 'nuevo'}
             product={editing}
-            categories={formOptions}
+            categories={categoryOptions}
             imageOptions={imageOptions}
             existingCodes={products.map((product) => product.codigo)}
             onSubmit={handleSubmit}
@@ -269,7 +265,7 @@ function CatalogAdminPage() {
                   setCategory(value)
                   setPage(1)
                 }}
-                categories={filterOptions}
+                categories={categoryOptions}
               />
             </div>
             <div className="col-12 col-lg-auto">

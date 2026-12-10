@@ -263,4 +263,26 @@ describe('Administración del catálogo', () => {
       expect(fakeApi.estado.categorias.some((c) => c.id === 50)).toBe(false)
     })
   })
+
+  describe('filtro por categoría', () => {
+    it('filtra por el id de la categoría y mantiene el filtro al renombrarla', async () => {
+      await renderPagina()
+      const segunda = fakeApi.estado.categorias[1]
+      const esperados = fakeApi.estado.productos.filter((p) => p.categoriaId === segunda.id)
+
+      const selector = screen.getByLabelText('Categoría') as HTMLSelectElement
+      fireEvent.change(selector, { target: { value: String(segunda.id) } })
+      expect(screen.getByText(`Mostrando 1-${esperados.length} de ${esperados.length} productos`)).toBeTruthy()
+      expect(screen.queryByText('Torta Cuadrada de Chocolate')).toBeNull()
+
+      const manager = within(screen.getByRole('region', { name: 'Categorías' }))
+      fireEvent.click(manager.getByRole('button', { name: `Renombrar ${segunda.nombre}` }))
+      fireEvent.change(manager.getByLabelText(`Nuevo nombre de ${segunda.nombre}`), { target: { value: 'Nombre nuevo' } })
+      fireEvent.click(manager.getByRole('button', { name: 'Guardar' }))
+
+      await manager.findByText('Nombre nuevo')
+      expect(selector.value).toBe(String(segunda.id))
+      expect(screen.getByText(`Mostrando 1-${esperados.length} de ${esperados.length} productos`)).toBeTruthy()
+    })
+  })
 })
