@@ -30,7 +30,7 @@ function RequireAuth({ children, rol }: RequireAuthProps) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-  if (rol && !([] as UserRole[]).concat(rol).includes(usuario.rol)) {
+  if (rol && !(Array.isArray(rol) ? rol : [rol]).includes(usuario.rol)) {
     return <Navigate to="/" replace />
   }
 

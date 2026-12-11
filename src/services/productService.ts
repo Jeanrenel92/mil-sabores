@@ -48,7 +48,7 @@ function haciaApi(p: ProductInput) {
 interface ProductFilters {
   q?: string
   categoriaId?: number
-  /** Solo un ADMIN puede pedir productos desactivados. */
+  /** Solo un administrador o vendedor puede pedir productos desactivados. */
   incluirInactivos?: boolean
 }
 

@@ -64,13 +64,12 @@ function Login() {
       const esPersonal = usuario.rol === "ADMIN" || usuario.rol === "VENDEDOR";
       const puedeIrAlDestino =
         destinoSolicitado && (esPersonal || !destinoSolicitado.startsWith(ADMIN_BASE_PATH));
-      const destino = puedeIrAlDestino
-        ? destinoSolicitado
-        : esPersonal
-          ? usuario.rol === "VENDEDOR"
-            ? adminHomePath(usuario.rol)
-            : ADMIN_BASE_PATH
-          : "/";
+      const inicio = {
+        ADMIN: ADMIN_BASE_PATH,
+        VENDEDOR: adminHomePath("VENDEDOR"),
+        CLIENTE: "/",
+      }[usuario.rol];
+      const destino = puedeIrAlDestino ? destinoSolicitado : inicio;
       navigate(destino, { replace: true });
     } catch (error) {
       setMensajeLogin(

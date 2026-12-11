@@ -143,20 +143,20 @@ function OrdersAdminPage() {
                       </td>
                       <td>{pedido.estado}</td>
                       {isAdmin && (
-                      <td>
-                        <div className="d-flex gap-2 flex-wrap">
-                          {siguientesEstados[pedido.estado].map((siguiente) => (
-                            <button
-                              key={siguiente}
-                              type="button"
-                              className={`btn btn-sm ${siguiente === 'CANCELADO' ? 'btn-outline-danger' : 'btn-outline-success'}`}
-                              onClick={() => cambiarEstado(pedido, siguiente)}
-                            >
-                              {textoAccion[siguiente]}
-                            </button>
-                          ))}
-                        </div>
-                      </td>
+                        <td>
+                          <div className="d-flex gap-2 flex-wrap">
+                            {siguientesEstados[pedido.estado].map((siguiente) => (
+                              <button
+                                key={siguiente}
+                                type="button"
+                                className={`btn btn-sm ${siguiente === 'CANCELADO' ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                                onClick={() => cambiarEstado(pedido, siguiente)}
+                              >
+                                {textoAccion[siguiente]}
+                              </button>
+                            ))}
+                          </div>
+                        </td>
                       )}
                     </tr>
                   ))

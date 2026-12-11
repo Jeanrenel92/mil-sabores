@@ -241,162 +241,162 @@ function ProductForm({
           <div className="alert alert-danger" role="alert">{serverMessage}</div>
         )}
         <fieldset disabled={readOnly} className="productForm__fieldset">
-        <div className="productForm__grid">
-          <FormField id="product-codigo" label="Código" error={visibleErrors.codigo}>
-            <Input
-              {...fieldProps('codigo')}
-              placeholder="Ej: TC001"
-              readOnly={isEditing}
-              title={isEditing ? 'El código de un producto no se puede modificar' : undefined}
-            />
-          </FormField>
+          <div className="productForm__grid">
+            <FormField id="product-codigo" label="Código" error={visibleErrors.codigo}>
+              <Input
+                {...fieldProps('codigo')}
+                placeholder="Ej: TC001"
+                readOnly={isEditing}
+                title={isEditing ? 'El código de un producto no se puede modificar' : undefined}
+              />
+            </FormField>
 
-          <FormField
-            id="product-categoria"
-            label="Categoría"
-            error={visibleErrors.categoria}
-          >
-            <Select
-              {...fieldProps('categoria')}
-              options={categories}
-              placeholder="Seleccionar categoría"
-            />
-          </FormField>
+            <FormField
+              id="product-categoria"
+              label="Categoría"
+              error={visibleErrors.categoria}
+            >
+              <Select
+                {...fieldProps('categoria')}
+                options={categories}
+                placeholder="Seleccionar categoría"
+              />
+            </FormField>
 
-          <FormField
-            id="product-nombre"
-            label="Nombre del producto"
-            error={visibleErrors.nombre}
-          >
-            <Input
-              {...fieldProps('nombre')}
-              placeholder="Ej: Torta Cuadrada de Chocolate"
-            />
-          </FormField>
+            <FormField
+              id="product-nombre"
+              label="Nombre del producto"
+              error={visibleErrors.nombre}
+            >
+              <Input
+                {...fieldProps('nombre')}
+                placeholder="Ej: Torta Cuadrada de Chocolate"
+              />
+            </FormField>
 
-          <FormField
-            id="product-precio"
-            label="Precio (CLP)"
-            error={visibleErrors.precio}
-          >
-            <Input
-              {...fieldProps('precio')}
-              type="number"
-              min={1}
-              step={1}
-              placeholder="Ej: 45000"
-            />
-          </FormField>
+            <FormField
+              id="product-precio"
+              label="Precio (CLP)"
+              error={visibleErrors.precio}
+            >
+              <Input
+                {...fieldProps('precio')}
+                type="number"
+                min={1}
+                step={1}
+                placeholder="Ej: 45000"
+              />
+            </FormField>
 
-          <FormField id="product-stock" label="Stock" error={visibleErrors.stock}>
-            <Input
-              {...fieldProps('stock')}
-              type="number"
-              min={0}
-              step={1}
-              placeholder="Ej: 20"
-            />
-          </FormField>
+            <FormField id="product-stock" label="Stock" error={visibleErrors.stock}>
+              <Input
+                {...fieldProps('stock')}
+                type="number"
+                min={0}
+                step={1}
+                placeholder="Ej: 20"
+              />
+            </FormField>
 
-          <FormField
-            id="product-stockCritico"
-            label="Stock crítico"
-            error={visibleErrors.stockCritico}
-          >
-            <Input
-              {...fieldProps('stockCritico')}
-              type="number"
-              min={0}
-              step={1}
-              placeholder="Opcional"
-              aria-describedby={
-                ['product-stockCritico-ayuda', visibleErrors.stockCritico ? 'product-stockCritico-error' : '']
-                  .filter(Boolean)
-                  .join(' ')
-              }
-            />
-            <p id="product-stockCritico-ayuda" className="productForm__hint">
-              Se mostrará una alerta cuando el stock sea igual o menor.
-            </p>
-          </FormField>
+            <FormField
+              id="product-stockCritico"
+              label="Stock crítico"
+              error={visibleErrors.stockCritico}
+            >
+              <Input
+                {...fieldProps('stockCritico')}
+                type="number"
+                min={0}
+                step={1}
+                placeholder="Opcional"
+                aria-describedby={
+                  ['product-stockCritico-ayuda', visibleErrors.stockCritico ? 'product-stockCritico-error' : '']
+                    .filter(Boolean)
+                    .join(' ')
+                }
+              />
+              <p id="product-stockCritico-ayuda" className="productForm__hint">
+                Se mostrará una alerta cuando el stock sea igual o menor.
+              </p>
+            </FormField>
 
-          <FormField
-            id="product-descripcion"
-            label="Descripción"
-            error={visibleErrors.descripcion}
-            className="productForm__field--full"
-          >
-            <Textarea
-              {...fieldProps('descripcion')}
-              rows={4}
-              placeholder="Describe el producto..."
-            />
-          </FormField>
+            <FormField
+              id="product-descripcion"
+              label="Descripción"
+              error={visibleErrors.descripcion}
+              className="productForm__field--full"
+            >
+              <Textarea
+                {...fieldProps('descripcion')}
+                rows={4}
+                placeholder="Describe el producto..."
+              />
+            </FormField>
 
-          <FormField
-            id="product-imagen"
-            label="Imagen del producto"
-            error={visibleErrors.imagen}
-            className="productForm__field--full"
-          >
-            <Input
-              {...fieldProps('imagen')}
-              type="url"
-              list="product-imagen-sugerencias"
-              placeholder="https://..."
-              aria-describedby={
-                [
-                  'product-imagen-ayuda',
-                  visibleErrors.imagen ? 'product-imagen-error' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')
-              }
-            />
-            <datalist id="product-imagen-sugerencias">
-              {imageOptions.map((option) => (
-                <option key={option.value} value={option.value} label={option.label} />
-              ))}
-            </datalist>
-            <p id="product-imagen-ayuda" className="productForm__hint">
-              Pega la URL de una imagen publicada en internet o elige una de las sugeridas.
-            </p>
-            {mostrarVistaPrevia && (
-              <div className="productForm__preview">
-                {vistaPreviaFallida ? (
-                  <p className="productForm__previewError" role="status">
-                    No se pudo cargar la imagen. Revisa que la URL apunte directamente a una
-                    imagen pública.
-                  </p>
-                ) : (
-                  <Image
-                    key={urlImagen}
-                    src={urlImagen}
-                    alt="Vista previa de la imagen del producto"
-                    fit="contain"
-                    rounded
-                    className="productForm__previewImage"
-                    onError={() => setImagenFallida(urlImagen)}
-                  />
-                )}
-              </div>
-            )}
-          </FormField>
+            <FormField
+              id="product-imagen"
+              label="Imagen del producto"
+              error={visibleErrors.imagen}
+              className="productForm__field--full"
+            >
+              <Input
+                {...fieldProps('imagen')}
+                type="url"
+                list="product-imagen-sugerencias"
+                placeholder="https://..."
+                aria-describedby={
+                  [
+                    'product-imagen-ayuda',
+                    visibleErrors.imagen ? 'product-imagen-error' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                }
+              />
+              <datalist id="product-imagen-sugerencias">
+                {imageOptions.map((option) => (
+                  <option key={option.value} value={option.value} label={option.label} />
+                ))}
+              </datalist>
+              <p id="product-imagen-ayuda" className="productForm__hint">
+                Pega la URL de una imagen publicada en internet o elige una de las sugeridas.
+              </p>
+              {mostrarVistaPrevia && (
+                <div className="productForm__preview">
+                  {vistaPreviaFallida ? (
+                    <p className="productForm__previewError" role="status">
+                      No se pudo cargar la imagen. Revisa que la URL apunte directamente a una
+                      imagen pública.
+                    </p>
+                  ) : (
+                    <Image
+                      key={urlImagen}
+                      src={urlImagen}
+                      alt="Vista previa de la imagen del producto"
+                      fit="contain"
+                      rounded
+                      className="productForm__previewImage"
+                      onError={() => setImagenFallida(urlImagen)}
+                    />
+                  )}
+                </div>
+              )}
+            </FormField>
 
-          <div className="productForm__field--full form-check">
-            <input
-              id="product-activo"
-              type="checkbox"
-              className="form-check-input"
-              checked={values.activo}
-              onChange={(event) => setValues((previous) => ({ ...previous, activo: event.target.checked }))}
-            />
-            <label htmlFor="product-activo" className="form-check-label">Visible en la tienda</label>
-            <p className="productForm__hint">
-              Si la desmarcas, el producto se guarda pero los clientes no lo ven.
-            </p>
+            <div className="productForm__field--full form-check">
+              <input
+                id="product-activo"
+                type="checkbox"
+                className="form-check-input"
+                checked={values.activo}
+                onChange={(event) => setValues((previous) => ({ ...previous, activo: event.target.checked }))}
+              />
+              <label htmlFor="product-activo" className="form-check-label">Visible en la tienda</label>
+              <p className="productForm__hint">
+                Si la desmarcas, el producto se guarda pero los clientes no lo ven.
+              </p>
+            </div>
           </div>
-        </div>
         </fieldset>
 
         <div className="productForm__actions">
