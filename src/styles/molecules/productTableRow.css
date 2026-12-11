@@ -72,3 +72,8 @@
         align-items: stretch;
     }
 }
+
+.productTableRow__stock {
+    color: var(--chocolate);
+    font-weight: 700;
+}

@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminDashboardPage from '../src/pages/admin/AdminDashboardPage'
 import { ADMIN, fakeApi } from './support/fakeApi'
@@ -39,5 +39,26 @@ describe('Resumen del panel administrativo', () => {
     expect(screen.getByText('16 productos')).toBeTruthy()
     // La categoría de los dos productos no visibles sigue contándolos.
     expect(screen.getByLabelText('Tortas Cuadradas: 2 productos')).toBeTruthy()
+  })
+
+  it('cuenta los productos con stock bajo y los lista con enlace al catálogo', async () => {
+    Object.assign(fakeApi.estado.productos[0], { stock: 3, stockCritico: 5 })
+    Object.assign(fakeApi.estado.productos[1], { stock: 0, stockCritico: null })
+    renderProtegido(<AdminDashboardPage />)
+
+    const lista = within(await screen.findByRole('region', { name: 'Productos con stock bajo' }))
+    expect(lista.getByText('Torta Cuadrada de Chocolate')).toBeTruthy()
+    expect(lista.getByText('Stock 3 / crítico 5')).toBeTruthy()
+    expect(lista.getByText('Agotado · Stock 0')).toBeTruthy()
+    expect(lista.getByRole('link', { name: 'Ver en el catálogo' }).getAttribute('href')).toBe('/admin/catalogo')
+    const metrica = screen.getByText('Productos con stock bajo', { selector: 'span' }).closest('article')!
+    expect(within(metrica).getByText('2')).toBeTruthy()
+  })
+
+  it('sin productos con stock bajo no muestra la lista', async () => {
+    renderProtegido(<AdminDashboardPage />)
+
+    await screen.findByText('16 visibles en la tienda')
+    expect(screen.queryByRole('region', { name: 'Productos con stock bajo' })).toBeNull()
   })
 })

@@ -13,6 +13,12 @@ export interface Product {
   descripcion: string
   imagen: string
   activo: boolean
+  /** Unidades disponibles. */
+  stock: number
+  /** Nivel desde el cual se avisa que queda poco; null = sin alerta. */
+  stockCritico: number | null
+  /** El backend lo calcula: stock <= stockCritico. */
+  stockBajo: boolean
 }
 
 /** Datos que se envían para crear o editar un producto. */
@@ -25,4 +31,6 @@ export interface ProductInput {
   imagen: string
   /** false = el producto no se muestra en la tienda. */
   activo: boolean
+  stock: number
+  stockCritico: number | null
 }

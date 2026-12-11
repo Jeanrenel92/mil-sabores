@@ -60,6 +60,8 @@ describe('Panel del vendedor', () => {
     const detalle = within(await screen.findByRole('dialog', { name: 'Detalle del producto' }))
     expect(detalle.getByLabelText('Nombre del producto')).toHaveProperty('value', 'Torta Cuadrada de Chocolate')
     expect(detalle.getByLabelText('Código').matches(':disabled')).toBe(true)
+    expect(detalle.getByLabelText('Stock')).toHaveProperty('value', '20')
+    expect(detalle.getByLabelText('Stock crítico')).toHaveProperty('value', '5')
     expect(detalle.getByLabelText('Visible en la tienda')).toHaveProperty('checked', true)
     expect(detalle.getByAltText('Vista previa de la imagen del producto')).toBeTruthy()
     expect(detalle.queryByRole('button', { name: 'Guardar cambios' })).toBeNull()

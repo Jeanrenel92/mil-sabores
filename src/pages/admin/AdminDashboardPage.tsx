@@ -5,6 +5,7 @@ import { ADMIN_BASE_PATH } from '../../data/adminConfig'
 import { getCategories } from '../../services/categoryService'
 import { getProducts } from '../../services/productService'
 import type { Category, Product } from '../../types/product'
+import { esAgotado, necesitaReposicion } from '../../utils/stock'
 import '../../styles/admin/adminDashboardPage.css'
 
 const currencyFormatter = new Intl.NumberFormat('es-CL', {
@@ -45,6 +46,7 @@ function AdminDashboardPage() {
       )
     : 0
   const visibleCount = products.filter((product) => product.activo).length
+  const lowStockProducts = products.filter(necesitaReposicion)
   const maxCategoryCount = Math.max(1, products.length)
 
   return (
@@ -86,7 +88,40 @@ function AdminDashboardPage() {
             Por producto, sobre el total del catálogo
           </span>
         </article>
+        <article className="adminOverview__metric">
+          <span className="adminOverview__metricLabel">Productos con stock bajo</span>
+          <strong className="adminOverview__metricValue">{lowStockProducts.length}</strong>
+          <span className="adminOverview__metricNote">
+            Incluye los agotados
+          </span>
+        </article>
       </section>
+
+      {lowStockProducts.length > 0 && (
+        <section className="adminOverview__card adminOverview__lowStock" aria-label="Productos con stock bajo">
+          <div className="adminOverview__cardHeading">
+            <div>
+              <h2>Stock bajo</h2>
+              <p>Productos que conviene reponer pronto.</p>
+            </div>
+            <Link className="adminOverview__cardBadge" to={`${ADMIN_BASE_PATH}/catalogo`}>
+              Ver en el catálogo
+            </Link>
+          </div>
+          <ul className="adminOverview__lowStockList">
+            {lowStockProducts.map((product) => (
+              <li className="adminOverview__lowStockItem" key={product.codigo}>
+                <span>{product.nombre}</span>
+                <span className="adminOverview__lowStockLevel">
+                  {esAgotado(product) ? 'Agotado · ' : ''}
+                  Stock {product.stock}
+                  {product.stockCritico !== null && ` / crítico ${product.stockCritico}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="adminOverview__content">
         <section className="adminOverview__card adminOverview__categories">

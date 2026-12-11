@@ -18,6 +18,7 @@ import {
   updateProduct,
 } from '../../services/productService'
 import type { Category, Product, ProductInput } from '../../types/product'
+import { necesitaReposicion } from '../../utils/stock'
 import '../../styles/admin/catalogAdminPage.css'
 
 const nonProductImages = ['portal_blog', 'historia1', 'historia_blog', 'equipo']
@@ -29,7 +30,7 @@ const imageOptions: SelectOption[] = Object.entries(images.productos)
 const PAGE_SIZE = 10
 const SAVED_HIGHLIGHT_MS = 2000
 
-const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'descripcion', 'imagen'] as const satisfies readonly (keyof ProductFormErrors)[]
+const PRODUCT_FIELDS = ['codigo', 'categoria', 'nombre', 'precio', 'stock', 'stockCritico', 'descripcion', 'imagen'] as const satisfies readonly (keyof ProductFormErrors)[]
 
 function isProductField(field: string): field is (typeof PRODUCT_FIELDS)[number] {
   return (PRODUCT_FIELDS as readonly string[]).includes(field)
@@ -65,6 +66,7 @@ function CatalogAdminPage() {
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
+  const [lowStockOnly, setLowStockOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
@@ -132,8 +134,11 @@ function CatalogAdminPage() {
       product.categoria.toLowerCase().includes(text)
     const matchesCategory = category === '' || String(product.categoriaId) === category
 
-    return matchesText && matchesCategory
+    const matchesStock = !lowStockOnly || necesitaReposicion(product)
+
+    return matchesText && matchesCategory && matchesStock
   })
+  const lowStockCount = products.filter(necesitaReposicion).length
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const visibleProducts = filteredProducts.slice(
@@ -234,6 +239,7 @@ function CatalogAdminPage() {
         // Quitar los filtros para que el producto nuevo quede visible en la última página.
         setSearch('')
         setCategory('')
+        setLowStockOnly(false)
         setPage(Math.ceil(updatedProducts.length / PAGE_SIZE))
         setSavedCode(created.codigo)
         // Tras crear, el foco vuelve a "Agregar producto".
@@ -277,6 +283,13 @@ function CatalogAdminPage() {
             <strong className="catalogAdminPage__summaryValue">{products.length}</strong>
             <span className="catalogAdminPage__summaryDetail">
               {products.filter((product) => product.activo).length} visibles en la tienda
+            </span>
+          </article>
+          <article className="catalogAdminPage__summaryCard">
+            <span className="catalogAdminPage__summaryLabel">Productos con stock bajo</span>
+            <strong className="catalogAdminPage__summaryValue">{lowStockCount}</strong>
+            <span className="catalogAdminPage__summaryDetail">
+              Incluye los agotados
             </span>
           </article>
           <article className="catalogAdminPage__summaryCard">
@@ -347,6 +360,21 @@ function CatalogAdminPage() {
                 }}
                 categories={categoryOptions}
               />
+              <div className="form-check mt-2">
+                <input
+                  id="low-stock-only"
+                  type="checkbox"
+                  className="form-check-input"
+                  checked={lowStockOnly}
+                  onChange={(event) => {
+                    setLowStockOnly(event.target.checked)
+                    setPage(1)
+                  }}
+                />
+                <label htmlFor="low-stock-only" className="form-check-label">
+                  Solo stock bajo
+                </label>
+              </div>
             </div>
             {!readOnly && (
               <div ref={addButtonRef} className="col-12 col-lg-auto">

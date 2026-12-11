@@ -38,6 +38,7 @@ function abrirFormularioCompleto() {
   fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
   fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'Torta con imagen propia' } })
   fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '15000' } })
+    fireEvent.change(form.getByLabelText('Stock'), { target: { value: '12' } })
   fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'Producto con una URL de imagen escrita a mano.' } })
   return form
 }
@@ -94,6 +95,7 @@ describe('Administración del catálogo', () => {
     fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
     fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'Torta de prueba' } })
     fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '12000' } })
+    fireEvent.change(form.getByLabelText('Stock'), { target: { value: '12' } })
     fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'Producto para comprobar el catálogo.' } })
     const primeraImagen = imagenSugerida()
     fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: primeraImagen } })
@@ -155,6 +157,7 @@ describe('Administración del catálogo', () => {
     fireEvent.change(form.getByLabelText('Categoría'), { target: { value: '1' } })
     fireEvent.change(form.getByLabelText('Nombre del producto'), { target: { value: 'X' } })
     fireEvent.change(form.getByLabelText('Precio (CLP)'), { target: { value: '1000' } })
+    fireEvent.change(form.getByLabelText('Stock'), { target: { value: '12' } })
     fireEvent.change(form.getByLabelText('Descripción'), { target: { value: 'X' } })
     const imagen = imagenSugerida()
     fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagen } })
@@ -597,6 +600,116 @@ describe('Administración del catálogo', () => {
       const aviso = await form.findByText('No existe el producto TC001.')
       expect(aviso.getAttribute('role')).toBe('alert')
       expect(aviso.id).not.toBe('product-codigo-error')
+    })
+  })
+
+  describe('stock', () => {
+    const enviar = (form: ReturnType<typeof within>) =>
+      fireEvent.click(form.getByRole('button', { name: /Agregar producto|Guardar cambios/ }))
+
+    it('crea un producto con stock y stock crítico, y envía null si el crítico va vacío', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Stock crítico'), { target: { value: '4' } })
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      fireEvent.click(form.getByRole('button', { name: 'Agregar producto' }))
+      expect(await screen.findByText('Torta con imagen propia')).toBeTruthy()
+      expect(fakeApi.estado.productos.find((p) => p.codigo === 'URL01')).toMatchObject({ stock: 12, stockCritico: 4 })
+
+      const otro = abrirFormularioCompleto()
+      fireEvent.change(otro.getByLabelText('Código'), { target: { value: 'URL02' } })
+      fireEvent.change(otro.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      fireEvent.click(otro.getByRole('button', { name: 'Agregar producto' }))
+      await waitFor(() => expect(fakeApi.estado.productos.some((p) => p.codigo === 'URL02')).toBe(true))
+      expect(fakeApi.estado.productos.find((p) => p.codigo === 'URL02')?.stockCritico).toBeNull()
+    })
+
+    it('valida el stock y el stock crítico antes de enviar', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+
+      fireEvent.change(form.getByLabelText('Stock'), { target: { value: '' } })
+      enviar(form)
+      expect(form.getByText('El stock es obligatorio.')).toBeTruthy()
+
+      fireEvent.change(form.getByLabelText('Stock'), { target: { value: '-1' } })
+      fireEvent.change(form.getByLabelText('Stock crítico'), { target: { value: '2.5' } })
+      enviar(form)
+      expect(form.getByText('El stock debe ser un número entero igual o mayor que 0.')).toBeTruthy()
+      expect(form.getByText('El stock crítico debe ser un número entero igual o mayor que 0.')).toBeTruthy()
+      expect(form.getByText('Se mostrará una alerta cuando el stock sea igual o menor.')).toBeTruthy()
+      expect(fakeApi.llamadas().some((l) => l.metodo === 'POST' && l.ruta === '/api/productos')).toBe(false)
+    })
+
+    it('muestra bajo cada campo los errores stock y stockCritico del backend', async () => {
+      await renderPagina()
+      const form = abrirFormularioCompleto()
+      fireEvent.change(form.getByLabelText('Imagen del producto'), { target: { value: imagenSugerida() } })
+      const original = fetch
+      vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (String(url) === '/api/productos' && init?.method === 'POST') {
+          return new Response(JSON.stringify({
+            status: 400, mensaje: 'Hay datos inválidos en la solicitud.', timestamp: '',
+            errores: { stock: 'Stock inválido del servidor.', stockCritico: 'Crítico inválido del servidor.' },
+          }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+        }
+        return original(url, init)
+      }))
+      enviar(form)
+
+      expect((await form.findByText('Stock inválido del servidor.')).id).toBe('product-stock-error')
+      expect(form.getByText('Crítico inválido del servidor.').id).toBe('product-stockCritico-error')
+    })
+
+    it('la tabla muestra el stock con las etiquetas Stock bajo y Agotado', async () => {
+      const [a, b, c] = fakeApi.estado.productos
+      Object.assign(a, { stock: 3, stockCritico: 5 })
+      Object.assign(b, { stock: 0, stockCritico: null })
+      Object.assign(c, { stock: 9, stockCritico: null })
+      await renderPagina()
+
+      expect(screen.getByRole('columnheader', { name: 'Stock' })).toBeTruthy()
+      const filaA = within(screen.getByText(a.nombre).closest('tr')!)
+      expect(filaA.getByText('Stock bajo')).toBeTruthy()
+      expect(filaA.getByText('3')).toBeTruthy()
+      expect(within(screen.getByText(b.nombre).closest('tr')!).getByText('Agotado')).toBeTruthy()
+      const filaC = within(screen.getByText(c.nombre).closest('tr')!)
+      expect(filaC.queryByText('Stock bajo')).toBeNull()
+      expect(filaC.queryByText('Agotado')).toBeNull()
+    })
+
+    it('el indicador cuenta los productos con stock bajo y el filtro los aísla', async () => {
+      const [a, b] = fakeApi.estado.productos
+      Object.assign(a, { stock: 3, stockCritico: 5 })
+      Object.assign(b, { stock: 0, stockCritico: null })
+      await renderPagina()
+
+      const tarjeta = screen.getByText('Productos con stock bajo').closest('article')!
+      expect(within(tarjeta).getByText('2')).toBeTruthy()
+
+      fireEvent.click(screen.getByLabelText('Solo stock bajo'))
+
+      expect(screen.getAllByRole('row')).toHaveLength(3)
+      expect(screen.getByText(a.nombre)).toBeTruthy()
+      expect(screen.getByText(b.nombre)).toBeTruthy()
+      expect(screen.getByText('2 resultados')).toBeTruthy()
+    })
+
+    it('al editar carga el stock actual y lo guarda', async () => {
+      await renderPagina()
+      const fila = screen.getByText('Torta Cuadrada de Chocolate').closest('tr')!
+      fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }))
+
+      const form = within(screen.getByRole('form', { name: 'Editar producto' }))
+      expect(form.getByLabelText('Stock')).toHaveProperty('value', '20')
+      expect(form.getByLabelText('Stock crítico')).toHaveProperty('value', '5')
+      fireEvent.change(form.getByLabelText('Stock'), { target: { value: '2' } })
+      fireEvent.change(form.getByLabelText('Stock crítico'), { target: { value: '' } })
+      enviar(form)
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(fakeApi.estado.productos.find((p) => p.codigo === 'TC001')).toMatchObject({ stock: 2, stockCritico: null })
     })
   })
 })

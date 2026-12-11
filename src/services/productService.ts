@@ -10,6 +10,9 @@ interface ProductoApi {
   imagenUrl: string
   activo: boolean
   categoria: Category
+  stock: number
+  stockCritico: number | null
+  stockBajo: boolean
 }
 
 function desdeApi(p: ProductoApi): Product {
@@ -22,6 +25,9 @@ function desdeApi(p: ProductoApi): Product {
     descripcion: p.descripcion,
     imagen: p.imagenUrl,
     activo: p.activo,
+    stock: p.stock,
+    stockCritico: p.stockCritico ?? null,
+    stockBajo: p.stockBajo,
   }
 }
 
@@ -34,6 +40,8 @@ function haciaApi(p: ProductInput) {
     descripcion: p.descripcion,
     imagenUrl: p.imagen,
     activo: p.activo,
+    stock: p.stock,
+    stockCritico: p.stockCritico,
   }
 }
 

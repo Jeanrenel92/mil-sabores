@@ -32,6 +32,8 @@ interface ProductoFake {
   imagenUrl: string
   activo: boolean
   categoriaId: number
+  stock: number
+  stockCritico: number | null
 }
 
 interface PedidoFake {
@@ -72,6 +74,8 @@ export const fakeApi = {
       imagenUrl: p.imagen,
       activo: true,
       categoriaId: productCategories.indexOf(p.categoria) + 1,
+      stock: 20,
+      stockCritico: 5,
     }))
     estado.usuarios = [{
       id: 1, run: '111111111', nombre: 'Administrador', apellidos: 'Mil Sabores', correo: ADMIN.correo,
@@ -142,7 +146,8 @@ function sinContrasena(usuario: UsuarioFake) {
 function productoApi(p: ProductoFake) {
   const categoria = estado.categorias.find((c) => c.id === p.categoriaId)!
   return { codigo: p.codigo, nombre: p.nombre, descripcion: p.descripcion, precio: p.precio,
-    imagenUrl: p.imagenUrl, activo: p.activo, categoria }
+    imagenUrl: p.imagenUrl, activo: p.activo, categoria,
+    stock: p.stock, stockCritico: p.stockCritico, stockBajo: p.stockCritico !== null && p.stock <= p.stockCritico }
 }
 
 function pedidoApi(p: PedidoFake) {
@@ -211,6 +216,14 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     }
     return null
   }
+  const stockInvalido = (body: { stock?: unknown; stockCritico?: unknown }) => {
+    const errores: Record<string, string> = {}
+    if (!Number.isInteger(body.stock) || (body.stock as number) < 0) errores.stock = 'El stock debe ser un entero igual o mayor que 0.'
+    if (body.stockCritico != null && (!Number.isInteger(body.stockCritico) || (body.stockCritico as number) < 0)) {
+      errores.stockCritico = 'El stock crítico debe ser un entero igual o mayor que 0.'
+    }
+    return Object.keys(errores).length ? error(400, 'Hay datos inválidos en la solicitud.', errores) : null
+  }
   const nombreRepetido = (nombre: string, exceptoId?: number) =>
     estado.categorias.some((c) => c.id !== exceptoId && c.nombre.toLowerCase() === nombre.trim().toLowerCase())
 
@@ -262,7 +275,9 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     if (!estado.categorias.some((c) => c.id === body.categoriaId)) {
       return error(400, 'Hay datos inválidos en la solicitud.', { categoriaId: 'La categoría no existe.' })
     }
-    const nuevo: ProductoFake = { ...body, activo: body.activo ?? true }
+    const invalido = stockInvalido(body)
+    if (invalido) return invalido
+    const nuevo: ProductoFake = { ...body, activo: body.activo ?? true, stockCritico: body.stockCritico ?? null }
     estado.productos.push(nuevo)
     return json(201, productoApi(nuevo))
   }
@@ -276,7 +291,9 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     }
     if (!producto) return error(404, `No existe el producto ${codigo}.`)
     if (metodo === 'PUT') {
-      Object.assign(producto, { ...body, codigo })
+      const invalido = stockInvalido(body)
+      if (invalido) return invalido
+      Object.assign(producto, { ...body, codigo, stockCritico: body.stockCritico ?? null })
       return json(200, productoApi(producto))
     }
     if (metodo === 'DELETE') {

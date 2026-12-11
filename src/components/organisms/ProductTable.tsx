@@ -8,6 +8,7 @@ const columns = [
   'Categoría',
   'Producto',
   'Precio',
+  'Stock',
   'Acciones',
 ]
 

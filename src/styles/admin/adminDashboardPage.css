@@ -15,7 +15,7 @@
 
 .adminOverview__metrics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
     margin-bottom: 20px;
 }
@@ -261,4 +261,31 @@
     .adminOverview__note {
         grid-column: auto;
     }
+}
+
+.adminOverview__lowStock {
+    margin-bottom: 20px;
+}
+
+.adminOverview__lowStockList {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.adminOverview__lowStockItem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--borde-suave);
+}
+
+.adminOverview__lowStockLevel {
+    color: var(--chocolate);
+    font-weight: 700;
 }

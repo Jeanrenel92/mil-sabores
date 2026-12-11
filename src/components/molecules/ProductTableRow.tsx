@@ -66,6 +66,14 @@ function ProductTableRow({
         </span>
       </td>
       <td className="productTableRow__cell">
+        <span className="productTableRow__stock">{product.stock}</span>
+        {product.stock === 0 ? (
+          <span className="badge bg-danger ms-2">Agotado</span>
+        ) : (
+          product.stockBajo && <span className="badge bg-warning text-dark ms-2">Stock bajo</span>
+        )}
+      </td>
+      <td className="productTableRow__cell">
         <div className="productTableRow__actions">
           {onView && (
             <Button

@@ -27,6 +27,9 @@ interface ProductFormValues {
   precio: string
   descripcion: string
   imagen: string
+  stock: string
+  /** Vacío = sin alerta de stock crítico. */
+  stockCritico: string
   activo: boolean
 }
 
@@ -39,6 +42,8 @@ const emptyValues: ProductFormValues = {
   precio: '',
   descripcion: '',
   imagen: '',
+  stock: '',
+  stockCritico: '',
   activo: true,
 }
 
@@ -52,6 +57,8 @@ function toValues(product: Product | null | undefined): ProductFormValues {
     precio: String(product.precio),
     descripcion: product.descripcion,
     imagen: product.imagen,
+    stock: String(product.stock),
+    stockCritico: product.stockCritico === null ? '' : String(product.stockCritico),
     activo: product.activo,
   }
 }
@@ -140,6 +147,16 @@ function ProductForm({
       newErrors.precio = 'El precio no puede superar $10.000.000.'
     }
 
+    if (cleaned.stock === '') {
+      newErrors.stock = 'El stock es obligatorio.'
+    } else if (!/^\d+$/.test(cleaned.stock)) {
+      newErrors.stock = 'El stock debe ser un número entero igual o mayor que 0.'
+    }
+
+    if (cleaned.stockCritico !== '' && !/^\d+$/.test(cleaned.stockCritico)) {
+      newErrors.stockCritico = 'El stock crítico debe ser un número entero igual o mayor que 0.'
+    }
+
     if (cleaned.descripcion === '') {
       newErrors.descripcion = 'La descripción es obligatoria.'
     } else if (cleaned.descripcion.length > PRODUCTO_DESCRIPCION_MAX) {
@@ -167,6 +184,8 @@ function ProductForm({
       precio: values.precio.trim(),
       descripcion: values.descripcion.trim(),
       imagen: values.imagen.trim(),
+      stock: values.stock.trim(),
+      stockCritico: values.stockCritico.trim(),
       activo: values.activo,
     }
 
@@ -182,6 +201,8 @@ function ProductForm({
       precio: Number(cleaned.precio),
       descripcion: cleaned.descripcion,
       imagen: cleaned.imagen,
+      stock: Number(cleaned.stock),
+      stockCritico: cleaned.stockCritico === '' ? null : Number(cleaned.stockCritico),
       activo: cleaned.activo,
     })
   }
@@ -265,6 +286,38 @@ function ProductForm({
               step={1}
               placeholder="Ej: 45000"
             />
+          </FormField>
+
+          <FormField id="product-stock" label="Stock" error={visibleErrors.stock}>
+            <Input
+              {...fieldProps('stock')}
+              type="number"
+              min={0}
+              step={1}
+              placeholder="Ej: 20"
+            />
+          </FormField>
+
+          <FormField
+            id="product-stockCritico"
+            label="Stock crítico"
+            error={visibleErrors.stockCritico}
+          >
+            <Input
+              {...fieldProps('stockCritico')}
+              type="number"
+              min={0}
+              step={1}
+              placeholder="Opcional"
+              aria-describedby={
+                ['product-stockCritico-ayuda', visibleErrors.stockCritico ? 'product-stockCritico-error' : '']
+                  .filter(Boolean)
+                  .join(' ')
+              }
+            />
+            <p id="product-stockCritico-ayuda" className="productForm__hint">
+              Se mostrará una alerta cuando el stock sea igual o menor.
+            </p>
           </FormField>
 
           <FormField
