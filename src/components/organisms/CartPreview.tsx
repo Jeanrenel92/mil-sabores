@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../../context/useCart'
+import { MENSAJE_SIN_MAS_STOCK, sinMasStock } from '../../utils/stock'
 import '../../styles/organisms/cartPreview.css'
 
 function CartPreview() {
@@ -80,6 +81,8 @@ function CartPreview() {
                     <button
                       type="button"
                       aria-label={`Agregar una unidad de ${producto.nombre}`}
+                      aria-describedby={sinMasStock(producto, cantidad) ? `preview-sin-stock-${producto.codigo}` : undefined}
+                      disabled={sinMasStock(producto, cantidad)}
                       onClick={() => addProduct(producto)}
                     >
                       <i className="bi bi-plus" aria-hidden="true" />
@@ -93,6 +96,11 @@ function CartPreview() {
                       <i className="bi bi-trash3" aria-hidden="true" />
                     </button>
                   </div>
+                  {sinMasStock(producto, cantidad) && (
+                    <small id={`preview-sin-stock-${producto.codigo}`} className="text-danger">
+                      {MENSAJE_SIN_MAS_STOCK}
+                    </small>
+                  )}
                 </div>
                 <strong>
                   ${(producto.precio * cantidad).toLocaleString('es-CL')}

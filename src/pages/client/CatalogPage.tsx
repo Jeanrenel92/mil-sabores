@@ -159,6 +159,11 @@ const CatalogPage = () => {
                                 <h4 className="text-danger fw-bold mb-3">
                                     ${productoSeleccionado.precio.toLocaleString('es-CL')}
                                 </h4>
+                                {productoSeleccionado.stock === 0 && (
+                                    <p className="fw-bold text-secondary">
+                                        <span className="badge bg-secondary">Agotado</span>
+                                    </p>
+                                )}
                                 <p className="text-muted text-start">{productoSeleccionado.descripcion}</p>
                             </div>
                             <div className="modal-footer border-top-0">

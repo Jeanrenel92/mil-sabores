@@ -348,6 +348,9 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     for (const item of body.items as { codigo: string; cantidad: number }[]) {
       const p = estado.productos.find((x) => x.codigo === item.codigo && x.activo)
       if (!p) return error(400, 'Hay datos inválidos en la solicitud.', { items: `El producto ${item.codigo} no existe o no está disponible.` })
+      if (item.cantidad > p.stock) {
+        return error(400, 'Hay datos inválidos en la solicitud.', { items: `No hay stock suficiente de ${p.nombre} (disponible: ${p.stock}).` })
+      }
       detalles.push({ codigo: p.codigo, nombre: p.nombre, cantidad: item.cantidad, precioUnitario: p.precio, subtotal: p.precio * item.cantidad })
     }
     const subtotal = detalles.reduce((t, d) => t + d.subtotal, 0)
@@ -357,6 +360,7 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
       id: estado.secuencia++, usuarioId: actor!.id, fecha: new Date().toISOString(), estado: 'PENDIENTE',
       subtotal, descuento, total: subtotal - descuento, detalles,
     }
+    for (const d of detalles) estado.productos.find((x) => x.codigo === d.codigo)!.stock -= d.cantidad
     estado.pedidos.push(pedido)
     return json(201, pedidoApi(pedido))
   }
@@ -380,6 +384,12 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     const permitidos: Record<string, string[]> = { PENDIENTE: ['PAGADO', 'CANCELADO'], PAGADO: ['ENTREGADO'] }
     if (!(permitidos[pedido.estado] ?? []).includes(body.estado)) {
       return error(400, `No se puede pasar un pedido de ${pedido.estado} a ${body.estado}.`)
+    }
+    if (body.estado === 'CANCELADO') {
+      for (const d of pedido.detalles) {
+        const producto = estado.productos.find((x) => x.codigo === d.codigo)
+        if (producto) producto.stock += d.cantidad
+      }
     }
     pedido.estado = body.estado
     return json(200, pedidoApi(pedido))

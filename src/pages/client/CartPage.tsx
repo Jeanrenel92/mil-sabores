@@ -5,6 +5,7 @@ import { useCart } from '../../context/useCart';
 import { ApiError } from '../../services/api';
 import { createOrder, getMyOrders } from '../../services/orderService';
 import type { Order } from '../../types/order';
+import { MENSAJE_SIN_MAS_STOCK, sinMasStock } from '../../utils/stock';
 import '../../styles/client/cartPage.css';
 
 const CartPage = () => {
@@ -53,7 +54,8 @@ const CartPage = () => {
             if (usuarioId !== undefined) setPrimerPedido({ id: usuarioId, primero: false });
             setPedido(creado);
         } catch (e) {
-            setError(e instanceof ApiError ? e.message : 'No se pudo completar el pedido.');
+            // Si falta stock, el detalle (qué producto y cuántas unidades quedan) viene en errores.items.
+            setError(e instanceof ApiError ? (e.errores.items ?? e.message) : 'No se pudo completar el pedido.');
         } finally {
             setProcesando(false);
         }
@@ -107,6 +109,8 @@ const CartPage = () => {
                                                         type="button"
                                                         className="btn btn-sm btn-outline-secondary"
                                                         aria-label={`Agregar una unidad de ${producto.nombre}`}
+                                                        aria-describedby={sinMasStock(producto, cantidad) ? `sin-stock-${producto.codigo}` : undefined}
+                                                        disabled={sinMasStock(producto, cantidad)}
                                                         onClick={() => addProduct(producto)}
                                                     >
                                                         <i className="bi bi-plus" aria-hidden="true" />
@@ -120,6 +124,11 @@ const CartPage = () => {
                                                         <i className="bi bi-trash3" aria-hidden="true" />
                                                     </button>
                                                 </div>
+                                                {sinMasStock(producto, cantidad) && (
+                                                    <small id={`sin-stock-${producto.codigo}`} className="text-danger d-block mt-1">
+                                                        {MENSAJE_SIN_MAS_STOCK}
+                                                    </small>
+                                                )}
                                             </div>
                                         </div>
                                         <h6 className="fw-bold mb-0 text-danger">${(producto.precio * cantidad).toLocaleString('es-CL')}</h6>

@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { getProducts } from '../services/productService'
 import type { Product } from '../types/product'
+import { sinMasStock } from '../utils/stock'
 import { CartContext, type CartItem } from './cartContext'
 
 /**
@@ -104,6 +105,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const existingItem = currentItems.find(
         (item) => item.producto.codigo === producto.codigo,
       )
+
+      // No se puede superar el stock disponible.
+      if (sinMasStock(producto, existingItem?.cantidad ?? 0)) return currentItems
 
       if (existingItem) {
         return currentItems.map((item) =>

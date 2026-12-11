@@ -207,4 +207,77 @@ describe('Carrito de compras', () => {
     expect(screen.queryByText('Ya no existe')).toBeNull()
     expect(screen.getByText('$90.000', { selector: 'h4' })).toBeTruthy()
   })
+
+  describe('stock', () => {
+    const tarjeta = async (nombre: string) =>
+      (await screen.findByRole('heading', { name: nombre })).closest('.card') as HTMLElement
+
+    it('un producto agotado muestra la etiqueta y no se puede agregar', async () => {
+      fakeApi.estado.productos[0].stock = 0
+      renderShop()
+
+      const card = within(await tarjeta('Torta Cuadrada de Chocolate'))
+      expect(card.getByText('Agotado')).toBeTruthy()
+      expect(card.getByRole('button', { name: '+ Agregar' })).toHaveProperty('disabled', true)
+      expect(within(await tarjeta('Torta Cuadrada de Frutas')).queryByText('Agotado')).toBeNull()
+
+      fireEvent.click(card.getByRole('button', { name: 'Detalle' }))
+      const detalle = within(document.querySelector('.modal') as HTMLElement)
+      expect(detalle.getByText('Agotado')).toBeTruthy()
+    })
+
+    it('no deja superar el stock disponible y lo explica', async () => {
+      fakeApi.estado.productos[0].stock = 2
+      renderShop()
+      await agregarTortaDeChocolate()
+      const preview = screen.getByRole('dialog', { name: 'Carrito actualizado' })
+      const mas = () =>
+        within(preview).getByRole('button', { name: 'Agregar una unidad de Torta Cuadrada de Chocolate' })
+
+      expect(mas()).toHaveProperty('disabled', false)
+      fireEvent.click(mas())
+
+      expect(mas()).toHaveProperty('disabled', true)
+      expect(mas().getAttribute('aria-describedby')).toBeTruthy()
+      expect(within(preview).getByText('No hay más stock disponible')).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Carrito, 2 productos' })).toBeTruthy()
+
+      fireEvent.click(within(preview).getByRole('link', { name: 'Ir al carrito' }))
+      const enCarrito = screen.getByRole('button', { name: 'Agregar una unidad de Torta Cuadrada de Chocolate' })
+      expect(enCarrito).toHaveProperty('disabled', true)
+      expect(screen.getByText('No hay más stock disponible')).toBeTruthy()
+    })
+
+    it('muestra el error de stock insuficiente que responde el backend al confirmar', async () => {
+      fakeApi.agregarCliente()
+      fakeApi.conSesion('ana@gmail.com')
+      renderShop()
+      await agregarTortaDeChocolate()
+      fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+      await screen.findByText('Hola, Ana')
+      // Mientras tanto otro cliente compró casi todo el stock.
+      fakeApi.estado.productos[0].stock = 0
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'No hay stock suficiente de Torta Cuadrada de Chocolate (disponible: 0).',
+      )
+      expect(fakeApi.estado.pedidos).toHaveLength(0)
+    })
+
+    it('confirmar descuenta el stock', async () => {
+      fakeApi.agregarCliente()
+      fakeApi.conSesion('ana@gmail.com')
+      renderShop()
+      await agregarTortaDeChocolate()
+      fireEvent.click(screen.getByRole('link', { name: 'Ir al carrito' }))
+      await screen.findByText('Hola, Ana')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
+
+      await screen.findByRole('alertdialog', { name: '¡Pedido confirmado!' })
+      expect(fakeApi.estado.productos[0].stock).toBe(19)
+    })
+  })
 })

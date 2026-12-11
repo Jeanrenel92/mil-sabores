@@ -9,6 +9,8 @@ interface Props {
 }
 
 export const ProductCard = ({ producto, mostrarBotones = true, onAgregar, onDetalle }: Props) => {
+    const agotado = producto.stock === 0;
+
     return (
         <div className="card h-100 shadow-sm border-0 card-producto">
             <div className="overflow-hidden rounded-top">
@@ -21,6 +23,7 @@ export const ProductCard = ({ producto, mostrarBotones = true, onAgregar, onDeta
             </div>
             <div className="card-body text-center pb-4">
                 <Tag className="productCard__category">{producto.categoria}</Tag>
+                {agotado && <span className="badge bg-secondary ms-2 align-middle">Agotado</span>}
                 <h5 className="card-title fw-bold">{producto.nombre}</h5>
                 <p className="card-text text-muted">${producto.precio.toLocaleString('es-CL')}</p>
                 
@@ -34,6 +37,8 @@ export const ProductCard = ({ producto, mostrarBotones = true, onAgregar, onDeta
                         </button>
                         <button 
                             className="btn btn-danger w-50" 
+                            disabled={agotado}
+                            title={agotado ? 'Producto agotado' : undefined}
                             onClick={() => onAgregar(producto.codigo)}
                         >
                             + Agregar
