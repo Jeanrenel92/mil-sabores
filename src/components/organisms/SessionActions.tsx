@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
-import { ADMIN_BASE_PATH } from '../../data/adminConfig'
+import { ADMIN_BASE_PATH, adminHomePath } from '../../data/adminConfig'
 import '../../styles/organisms/accountMenu.css'
 
 /** Acciones de cuenta del encabezado: cambian según haya sesión y según el rol. */
@@ -123,15 +123,15 @@ function SessionActions() {
                 Mis pedidos
               </Link>
             </li>
-            {isAdmin && (
+            {(isAdmin || usuario.rol === 'VENDEDOR') && (
               <li role="none">
                 <Link
-                  to={ADMIN_BASE_PATH}
+                  to={isAdmin ? ADMIN_BASE_PATH : adminHomePath(usuario.rol)}
                   role="menuitem"
                   className="accountMenu__item"
                   onClick={() => setOpen(false)}
                 >
-                  Panel admin
+                  {isAdmin ? 'Panel admin' : 'Panel vendedor'}
                 </Link>
               </li>
             )}

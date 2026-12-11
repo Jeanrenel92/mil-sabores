@@ -13,8 +13,10 @@ const columns = [
 
 interface ProductTableProps {
   products: Product[]
-  onEdit: (codigo: string) => void
-  onDelete: (codigo: string) => void
+  onEdit?: (codigo: string) => void
+  onDelete?: (codigo: string) => void
+  /** Abre el detalle en solo lectura (vendedor). */
+  onView?: (codigo: string) => void
   emptyMessage?: string
   /** Código del producto abierto en el formulario. */
   editingCode?: string | null
@@ -26,6 +28,7 @@ function ProductTable({
   products,
   onEdit,
   onDelete,
+  onView,
   emptyMessage = 'No se encontraron productos.',
   editingCode = null,
   savedCode = null,
@@ -57,6 +60,7 @@ function ProductTable({
                 product={product}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                onView={onView}
                 highlight={
                   product.codigo === editingCode
                     ? 'editing'

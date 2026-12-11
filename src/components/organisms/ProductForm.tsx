@@ -69,6 +69,8 @@ interface ProductFormProps {
   /** Error del backend que no corresponde a ningún campo (por ejemplo, producto inexistente). */
   serverMessage?: string
   submitting?: boolean
+  /** Solo lectura (vendedor): muestra todos los datos sin poder modificarlos ni guardar. */
+  readOnly?: boolean
 }
 
 /**
@@ -86,6 +88,7 @@ function ProductForm({
   serverErrors = {},
   serverMessage = '',
   submitting = false,
+  readOnly = false,
 }: ProductFormProps) {
   const isEditing = product !== null
   const [values, setValues] = useState<ProductFormValues>(() =>
@@ -200,7 +203,7 @@ function ProductForm({
     'aria-describedby': visibleErrors[name] ? `product-${name}-error` : undefined,
   })
 
-  const title = isEditing ? 'Editar producto' : 'Agregar producto'
+  const title = readOnly ? 'Detalle del producto' : isEditing ? 'Editar producto' : 'Agregar producto'
   const submitLabel = isEditing ? 'Guardar cambios' : 'Agregar producto'
 
   return (
@@ -216,6 +219,7 @@ function ProductForm({
         {serverMessage && (
           <div className="alert alert-danger" role="alert">{serverMessage}</div>
         )}
+        <fieldset disabled={readOnly} className="productForm__fieldset">
         <div className="productForm__grid">
           <FormField id="product-codigo" label="Código" error={visibleErrors.codigo}>
             <Input
@@ -340,11 +344,12 @@ function ProductForm({
             </p>
           </div>
         </div>
+        </fieldset>
 
         <div className="productForm__actions">
-          <Button type="submit" disabled={submitting}>{submitLabel}</Button>
+          {!readOnly && <Button type="submit" disabled={submitting}>{submitLabel}</Button>}
           <Button variant="cancel" onClick={onCancel}>
-            Cancelar
+            {readOnly ? 'Cerrar' : 'Cancelar'}
           </Button>
         </div>
       </form>

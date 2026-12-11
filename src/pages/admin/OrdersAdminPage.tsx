@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import SectionHeader from '../../components/molecules/SectionHeader'
+import { useAuth } from '../../context/useAuth'
 import { ApiError } from '../../services/api'
 import { changeOrderStatus, getAllOrders, siguientesEstados } from '../../services/orderService'
 import type { Order, OrderStatus } from '../../types/order'
@@ -17,8 +18,12 @@ const textoAccion: Record<OrderStatus, string> = {
 const pesos = (valor: number) => `$${valor.toLocaleString('es-CL')}`
 const formatoFecha = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short' })
 
-/** Gestión de pedidos (solo ADMIN): listado, filtro por estado y cambio de estado. */
+/**
+ * Pedidos: listado y filtro por estado. El ADMIN además cambia el estado;
+ * el VENDEDOR solo los consulta.
+ */
 function OrdersAdminPage() {
+  const { isAdmin } = useAuth()
   const [pedidos, setPedidos] = useState<Order[]>([])
   const [filtro, setFiltro] = useState<OrderStatus | ''>('')
   const [cargando, setCargando] = useState(true)
@@ -57,7 +62,11 @@ function OrdersAdminPage() {
         <SectionHeader
           tag="VENTAS"
           title="Pedidos"
-          description="Revisa los pedidos de tus clientes y actualiza su estado."
+          description={
+            isAdmin
+              ? 'Revisa los pedidos de tus clientes y actualiza su estado.'
+              : 'Revisa los pedidos de tus clientes.'
+          }
           className="catalogAdminPage__header"
         />
 
@@ -67,9 +76,11 @@ function OrdersAdminPage() {
           <div className="catalogAdminPage__panelHeading">
             <div>
               <h2 className="catalogAdminPage__panelTitle">Todos los pedidos</h2>
-              <p className="catalogAdminPage__panelDescription">
-                Estados: pendiente → pagado → entregado, o pendiente → cancelado.
-              </p>
+              {isAdmin && (
+                <p className="catalogAdminPage__panelDescription">
+                  Estados: pendiente → pagado → entregado, o pendiente → cancelado.
+                </p>
+              )}
             </div>
             <label className="d-flex align-items-center gap-2">
               <span>Estado</span>
@@ -99,13 +110,13 @@ function OrdersAdminPage() {
                   <th>Productos</th>
                   <th>Total</th>
                   <th>Estado</th>
-                  <th>Acciones</th>
+                  {isAdmin && <th>Acciones</th>}
                 </tr>
               </thead>
               <tbody>
                 {pedidos.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center text-muted">
+                    <td colSpan={isAdmin ? 7 : 6} className="text-center text-muted">
                       {cargando ? 'Cargando pedidos...' : 'No hay pedidos.'}
                     </td>
                   </tr>
@@ -131,6 +142,7 @@ function OrdersAdminPage() {
                         )}
                       </td>
                       <td>{pedido.estado}</td>
+                      {isAdmin && (
                       <td>
                         <div className="d-flex gap-2 flex-wrap">
                           {siguientesEstados[pedido.estado].map((siguiente) => (
@@ -145,6 +157,7 @@ function OrdersAdminPage() {
                           ))}
                         </div>
                       </td>
+                      )}
                     </tr>
                   ))
                 )}

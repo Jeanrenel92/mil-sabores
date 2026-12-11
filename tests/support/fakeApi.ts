@@ -170,6 +170,10 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
   const requiereAdmin = () =>
     requiereSesion() ?? (actor!.rol === 'ADMIN' ? null : error(403, 'No tienes permisos para realizar esta acción.'))
 
+  // El vendedor solo consulta: productos (incluidos inactivos) y pedidos.
+  const requiereStaff = () =>
+    requiereSesion() ?? (actor!.rol !== 'CLIENTE' ? null : error(403, 'No tienes permisos para realizar esta acción.'))
+
   // --- Autenticación -------------------------------------------------------
   if (ruta === '/api/auth/login' && metodo === 'POST') {
     const u = estado.usuarios.find((x) => x.correo === String(body.correo).toLowerCase())
@@ -244,7 +248,7 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (ruta === '/api/productos' && metodo === 'GET') {
     const incluirInactivos = url.searchParams.get('incluirInactivos') === 'true'
     if (incluirInactivos) {
-      const rechazo = requiereAdmin()
+      const rechazo = requiereStaff()
       if (rechazo) return rechazo
     }
     return json(200, estado.productos.filter((p) => incluirInactivos || p.activo).map(productoApi))
@@ -345,7 +349,7 @@ async function responder(input: RequestInfo | URL, init: RequestInit = {}): Prom
     return json(200, estado.pedidos.filter((p) => p.usuarioId === actor!.id).map(pedidoApi))
   }
   if (ruta === '/api/pedidos' && metodo === 'GET') {
-    const rechazo = requiereAdmin()
+    const rechazo = requiereStaff()
     if (rechazo) return rechazo
     const filtro = url.searchParams.get('estado')
     return json(200, estado.pedidos.filter((p) => !filtro || p.estado === filtro).map(pedidoApi))

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ADMIN_BASE_PATH } from "../data/adminConfig";
+import { ADMIN_BASE_PATH, adminHomePath } from "../data/adminConfig";
 import { useAuth } from "../context/useAuth";
 import { ApiError } from "../services/api";
 import {
@@ -61,10 +61,16 @@ function Login() {
       const usuario = await login(correoIngresado, contrasena);
 
       // 4. Redirigir: a la página que pidió (si su rol la permite) o según el rol
-      const esAdmin = usuario.rol === "ADMIN";
+      const esPersonal = usuario.rol === "ADMIN" || usuario.rol === "VENDEDOR";
       const puedeIrAlDestino =
-        destinoSolicitado && (esAdmin || !destinoSolicitado.startsWith(ADMIN_BASE_PATH));
-      const destino = puedeIrAlDestino ? destinoSolicitado : esAdmin ? ADMIN_BASE_PATH : "/";
+        destinoSolicitado && (esPersonal || !destinoSolicitado.startsWith(ADMIN_BASE_PATH));
+      const destino = puedeIrAlDestino
+        ? destinoSolicitado
+        : esPersonal
+          ? usuario.rol === "VENDEDOR"
+            ? adminHomePath(usuario.rol)
+            : ADMIN_BASE_PATH
+          : "/";
       navigate(destino, { replace: true });
     } catch (error) {
       setMensajeLogin(

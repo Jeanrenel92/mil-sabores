@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import AdminIcon from '../components/atoms/AdminIcon'
 import Header from '../components/organisms/Header'
-import { ADMIN_BASE_PATH, adminHeaderLinks } from '../data/adminConfig'
+import { ADMIN_BASE_PATH, adminHomePath, adminLinksFor } from '../data/adminConfig'
 import { useAuth } from '../context/useAuth'
 import '../styles/admin/adminLayout.css'
 
@@ -33,7 +33,7 @@ function AdminLayout() {
     <>
       <Header
         logoText="Mil Sabores · Admin"
-        logoHref={ADMIN_BASE_PATH}
+        logoHref={sessionUser ? adminHomePath(sessionUser.rol) : ADMIN_BASE_PATH}
         links={[]}
         accountEmail={sessionUser?.correo ?? null}
         actions={
@@ -70,7 +70,7 @@ function AdminLayout() {
             className={`adminDashboard__nav${menuOpen ? ' adminDashboard__nav--open' : ''}`}
             aria-label="Administración"
           >
-            {adminHeaderLinks.map((link) => (
+            {(sessionUser ? adminLinksFor(sessionUser.rol) : []).map((link) => (
               <NavLink
                 key={link.href}
                 to={link.href}

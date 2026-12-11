@@ -8,6 +8,7 @@ import Modal from '../../components/organisms/Modal'
 import ProductFilters from '../../components/organisms/ProductFilters'
 import ProductForm, { type ProductFormErrors } from '../../components/organisms/ProductForm'
 import ProductTable from '../../components/organisms/ProductTable'
+import { useAuth } from '../../context/useAuth'
 import { ApiError } from '../../services/api'
 import { createCategory, deleteCategory, getCategories, updateCategory } from '../../services/categoryService'
 import {
@@ -55,6 +56,9 @@ function mapProductErrors(error: ApiError): { errors: ProductFormErrors; general
 }
 
 function CatalogAdminPage() {
+  // El vendedor consulta el catálogo en solo lectura; el backend también rechaza sus escrituras.
+  const { isAdmin } = useAuth()
+  const readOnly = !isAdmin
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -92,7 +96,7 @@ function CatalogAdminPage() {
         ? addButtonRef.current?.querySelector<HTMLElement>('button')
         : Array.from(document.querySelectorAll<HTMLElement>('tr[data-codigo]'))
             .find((row) => row.dataset.codigo === target)
-            ?.querySelector<HTMLElement>('[data-accion="editar"]')
+            ?.querySelector<HTMLElement>('[data-accion="editar"], [data-accion="detalle"]')
     element?.focus()
   }, [formOpen])
 
@@ -154,6 +158,13 @@ function CatalogAdminPage() {
     setServerErrors({})
     setServerMessage('')
     setFormOpen(false)
+  }
+
+  const handleView = (code: string) => {
+    const product = products.find((item) => item.codigo === code) ?? null
+    returnFocusTo.current = code
+    setEditing(product)
+    setFormOpen(product !== null)
   }
 
   const handleEdit = (code: string) => {
@@ -247,8 +258,12 @@ function CatalogAdminPage() {
       <div className="contenedor">
         <SectionHeader
           tag="INVENTARIO"
-          title="Catálogo de productos"
-          description="Administra los productos que forman parte de tu tienda."
+          title={readOnly ? 'Productos' : 'Catálogo de productos'}
+          description={
+            readOnly
+              ? 'Consulta los productos de la tienda y su información.'
+              : 'Administra los productos que forman parte de tu tienda.'
+          }
           className="catalogAdminPage__header"
         />
 
@@ -279,7 +294,9 @@ function CatalogAdminPage() {
           <Modal
             labelledBy="product-form-title"
             onClose={closeForm}
-            initialFocusSelector="input:not([readonly]), select, textarea"
+            initialFocusSelector={
+              readOnly ? undefined : 'input:not([readonly]), select, textarea'
+            }
           >
             <ProductForm
               key={editing?.codigo ?? 'nuevo'}
@@ -292,6 +309,7 @@ function CatalogAdminPage() {
               serverErrors={serverErrors}
               serverMessage={serverMessage}
               submitting={saving}
+              readOnly={readOnly}
             />
           </Modal>
         )}
@@ -304,7 +322,9 @@ function CatalogAdminPage() {
             <div>
               <h2 className="catalogAdminPage__panelTitle">Todos los productos</h2>
               <p className="catalogAdminPage__panelDescription">
-                Busca, filtra y administra los productos de tu tienda.
+                {readOnly
+                  ? 'Busca y filtra los productos de la tienda.'
+                  : 'Busca, filtra y administra los productos de tu tienda.'}
               </p>
             </div>
             <span className="catalogAdminPage__resultCount">
@@ -328,16 +348,19 @@ function CatalogAdminPage() {
                 categories={categoryOptions}
               />
             </div>
-            <div ref={addButtonRef} className="col-12 col-lg-auto">
-              <Button onClick={openNewForm}>Agregar producto</Button>
-            </div>
+            {!readOnly && (
+              <div ref={addButtonRef} className="col-12 col-lg-auto">
+                <Button onClick={openNewForm}>Agregar producto</Button>
+              </div>
+            )}
           </div>
 
           <ProductTable
             products={visibleProducts}
             emptyMessage={loading ? 'Cargando productos...' : undefined}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onEdit={readOnly ? undefined : handleEdit}
+            onDelete={readOnly ? undefined : handleDelete}
+            onView={readOnly ? handleView : undefined}
             editingCode={formOpen ? (editing?.codigo ?? null) : null}
             savedCode={savedCode}
           />
@@ -374,13 +397,15 @@ function CatalogAdminPage() {
           </nav>
         </section>
 
-        <CategoryManager
-          categories={categories}
-          productCounts={productCounts}
-          onCreate={handleCreateCategory}
-          onRename={handleRenameCategory}
-          onDelete={handleDeleteCategory}
-        />
+        {!readOnly && (
+          <CategoryManager
+            categories={categories}
+            productCounts={productCounts}
+            onCreate={handleCreateCategory}
+            onRename={handleRenameCategory}
+            onDelete={handleDeleteCategory}
+          />
+        )}
       </div>
     </div>
   )

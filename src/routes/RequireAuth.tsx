@@ -5,8 +5,8 @@ import type { UserRole } from '../types/User'
 
 interface RequireAuthProps {
   children: ReactNode
-  /** Si se indica, además de tener sesión el usuario debe tener este rol. */
-  rol?: UserRole
+  /** Si se indica, además de tener sesión el usuario debe tener alguno de estos roles. */
+  rol?: UserRole | UserRole[]
 }
 
 /**
@@ -30,7 +30,7 @@ function RequireAuth({ children, rol }: RequireAuthProps) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-  if (rol && usuario.rol !== rol) {
+  if (rol && !([] as UserRole[]).concat(rol).includes(usuario.rol)) {
     return <Navigate to="/" replace />
   }
 

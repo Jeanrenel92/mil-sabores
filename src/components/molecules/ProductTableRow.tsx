@@ -5,8 +5,10 @@ import '../../styles/molecules/productTableRow.css'
 
 interface ProductTableRowProps {
   product: Product
-  onEdit: (codigo: string) => void
-  onDelete: (codigo: string) => void
+  /** Sin onEdit/onDelete la fila es de solo lectura y ofrece "Ver detalle" (onView). */
+  onEdit?: (codigo: string) => void
+  onDelete?: (codigo: string) => void
+  onView?: (codigo: string) => void
   /** 'editing': el producto está abierto en el formulario; 'saved': se acaba de guardar. */
   highlight?: 'editing' | 'saved'
 }
@@ -21,6 +23,7 @@ function ProductTableRow({
   product,
   onEdit,
   onDelete,
+  onView,
   highlight,
 }: ProductTableRowProps) {
   const classes = [
@@ -64,22 +67,37 @@ function ProductTableRow({
       </td>
       <td className="productTableRow__cell">
         <div className="productTableRow__actions">
-          <Button
-            variant="pink"
-            className="productTableRow__button"
-            data-accion="editar"
-            onClick={() => onEdit(product.codigo)}
-          >
-            Editar
-          </Button>
-          <Button
-            variant="danger"
-            className="productTableRow__button"
-            onClick={() => onDelete(product.codigo)}
-          >
-            <i className="bi bi-trash" aria-hidden="true" />
-            Eliminar
-          </Button>
+          {onView && (
+            <Button
+              variant="pink"
+              className="productTableRow__button"
+              data-accion="detalle"
+              aria-label={`Ver detalle de ${product.nombre}`}
+              onClick={() => onView(product.codigo)}
+            >
+              Ver detalle
+            </Button>
+          )}
+          {onEdit && (
+            <Button
+              variant="pink"
+              className="productTableRow__button"
+              data-accion="editar"
+              onClick={() => onEdit(product.codigo)}
+            >
+              Editar
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              variant="danger"
+              className="productTableRow__button"
+              onClick={() => onDelete(product.codigo)}
+            >
+              <i className="bi bi-trash" aria-hidden="true" />
+              Eliminar
+            </Button>
+          )}
         </div>
       </td>
     </tr>
