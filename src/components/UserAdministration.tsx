@@ -16,7 +16,7 @@ import {
 
 import { ApiError } from "../services/api";
 import { useAuth } from "../context/useAuth";
-import type { User, UserInput } from "../types/User";
+import { ROLE_LABELS, type User, type UserInput, type UserRole } from "../types/User";
 import { regiones } from "../data/regiones";
 import {
   normalizarRUN,
@@ -34,7 +34,7 @@ type FormularioAdmin = {
   direccion: string;
   region: string;
   comuna: string;
-  tipoUsuario: "cliente" | "admin";
+  tipoUsuario: UserRole;
 };
 
 type ErroresAdmin = Partial<Record<keyof FormularioAdmin, string>>;
@@ -49,7 +49,7 @@ const formularioInicial: FormularioAdmin = {
   direccion: "",
   region: "",
   comuna: "",
-  tipoUsuario: "cliente",
+  tipoUsuario: "CLIENTE",
 };
 
 function mensajeDeError(error: unknown, porDefecto: string): string {
@@ -102,7 +102,8 @@ export default function UsuariosAdmin() {
       usuario.nombre.toLowerCase().includes(termino) ||
       usuario.apellidos.toLowerCase().includes(termino) ||
       usuario.correo.toLowerCase().includes(termino) ||
-      usuario.rol.toLowerCase().includes(termino)
+      usuario.rol.toLowerCase().includes(termino) ||
+      ROLE_LABELS[usuario.rol].toLowerCase().includes(termino)
     );
   });
 
@@ -154,7 +155,7 @@ export default function UsuariosAdmin() {
       direccion: usuario.direccion ?? "",
       region: usuario.region ?? "",
       comuna: usuario.comuna ?? "",
-      tipoUsuario: usuario.rol === "ADMIN" ? "admin" : "cliente",
+      tipoUsuario: usuario.rol,
     });
 
     setErrores({});
@@ -185,7 +186,7 @@ export default function UsuariosAdmin() {
     if (
       usuarioEditando &&
       usuarioEditando.id === sesion?.id &&
-      formulario.tipoUsuario !== "admin"
+      formulario.tipoUsuario !== "ADMIN"
     ) {
       setMensajeGlobal("No puedes quitarte el rol de administrador.");
       return;
@@ -201,7 +202,7 @@ export default function UsuariosAdmin() {
       direccion: formulario.direccion.trim(),
       region: formulario.region,
       comuna: formulario.comuna,
-      rol: formulario.tipoUsuario === "admin" ? "ADMIN" : "CLIENTE",
+      rol: formulario.tipoUsuario,
     };
 
     setGuardando(true);
@@ -530,8 +531,9 @@ export default function UsuariosAdmin() {
                         value={formulario.tipoUsuario}
                         onChange={manejarCambio}
                       >
-                        <option value="cliente">Cliente</option>
-                        <option value="admin">Administrador</option>
+                        <option value="ADMIN">{ROLE_LABELS.ADMIN}</option>
+                        <option value="VENDEDOR">{ROLE_LABELS.VENDEDOR}</option>
+                        <option value="CLIENTE">{ROLE_LABELS.CLIENTE}</option>
                       </select>
                     </div>
                   </div>
@@ -594,9 +596,9 @@ export default function UsuariosAdmin() {
                         <td>{usuario.correo}</td>
 
                         <td>
-                          {usuario.rol === "ADMIN"
-                            ? "Administrador"
-                            : "Cliente"}
+                          <span className={`rol-badge rol-${usuario.rol.toLowerCase()}`}>
+                            {ROLE_LABELS[usuario.rol]}
+                          </span>
                         </td>
 
                         <td>

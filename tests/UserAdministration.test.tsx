@@ -66,7 +66,7 @@ describe('Administración de usuarios', () => {
       Dirección: 'Av. Siempre Viva 123',
       Región: 'Región Metropolitana de Santiago',
       Comuna: 'Santiago',
-      'Tipo de usuario': 'admin',
+      'Tipo de usuario': 'ADMIN',
     }
     for (const [etiqueta, valor] of Object.entries(campos)) {
       fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
@@ -75,6 +75,59 @@ describe('Administración de usuarios', () => {
 
     expect(await screen.findByText('Usuario creado correctamente.')).toBeTruthy()
     expect(usuario('ana@gmail.com')).toMatchObject({ run: '190110222', rol: 'ADMIN' })
+  })
+
+  it('crea un usuario con rol vendedor', async () => {
+    await renderPagina()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Crear usuario' }))
+    const campos: Record<string, string> = {
+      RUN: '19.011.022-2',
+      Nombre: 'Vera',
+      Apellidos: 'Vendedora',
+      'Correo electrónico': 'vera@gmail.com',
+      Contraseña: 'clave1',
+      'Fecha de nacimiento': '2000-05-10',
+      Dirección: 'Av. Siempre Viva 123',
+      Región: 'Región Metropolitana de Santiago',
+      Comuna: 'Santiago',
+      'Tipo de usuario': 'VENDEDOR',
+    }
+    for (const [etiqueta, valor] of Object.entries(campos)) {
+      fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }))
+
+    expect(await screen.findByText('Usuario creado correctamente.')).toBeTruthy()
+    expect(usuario('vera@gmail.com')?.rol).toBe('VENDEDOR')
+    expect(filaDe('vera@gmail.com').getByText('Vendedor')).toBeTruthy()
+  })
+
+  it('ofrece los tres tipos de usuario y muestra la etiqueta de cada rol', async () => {
+    fakeApi.agregarVendedor()
+    fakeApi.agregarCliente()
+    await renderPagina()
+    await screen.findByText('vendedor@duoc.cl')
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Crear usuario' }))
+    const opciones = within(screen.getByLabelText('Tipo de usuario')).getAllByRole('option').map((o) => o.textContent)
+    expect(opciones).toEqual(['Administrador', 'Vendedor', 'Cliente'])
+
+    expect(filaDe('vendedor@duoc.cl').getByText('Vendedor')).toBeTruthy()
+    expect(filaDe('ana@gmail.com').getByText('Cliente')).toBeTruthy()
+    expect(filaDe(ADMIN.correo).getByText('Administrador')).toBeTruthy()
+  })
+
+  it('cambia el rol de un cliente a vendedor al editar', async () => {
+    fakeApi.agregarCliente()
+    await renderPagina()
+
+    fireEvent.click(filaDe('ana@gmail.com').getByRole('button', { name: 'Editar' }))
+    fireEvent.change(screen.getByLabelText('Tipo de usuario'), { target: { value: 'VENDEDOR' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('Usuario actualizado correctamente.')).toBeTruthy()
+    expect(usuario('ana@gmail.com')?.rol).toBe('VENDEDOR')
   })
 
   it('al editar sin contraseña conserva la anterior', async () => {
@@ -117,7 +170,7 @@ describe('Administración de usuarios', () => {
     await screen.findByText('Administrador Mil Sabores')
 
     fireEvent.click(filaDe(ADMIN.correo).getByRole('button', { name: 'Editar' }))
-    fireEvent.change(screen.getByLabelText('Tipo de usuario'), { target: { value: 'cliente' } })
+    fireEvent.change(screen.getByLabelText('Tipo de usuario'), { target: { value: 'CLIENTE' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(await screen.findByText('No puedes quitarte el rol de administrador.')).toBeTruthy()

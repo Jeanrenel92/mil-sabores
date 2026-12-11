@@ -371,3 +371,23 @@
         padding: 12px 10px;
     }
 }
+
+.rol-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #f1e6dc;
+  color: #5a3b24;
+}
+
+.rol-badge.rol-admin {
+  background: #5a3b24;
+  color: #fff;
+}
+
+.rol-badge.rol-vendedor {
+  background: #e3f0e6;
+  color: #1f5130;
+}

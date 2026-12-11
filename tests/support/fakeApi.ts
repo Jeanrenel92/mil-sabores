@@ -8,7 +8,7 @@ import { initialProducts, productCategories } from './catalogoInicial'
  * (incluida la cookie de refresh, simulada con `sesionCookie`).
  */
 
-type Rol = 'ADMIN' | 'CLIENTE'
+type Rol = 'ADMIN' | 'VENDEDOR' | 'CLIENTE'
 
 export interface UsuarioFake {
   id: number
@@ -45,6 +45,7 @@ interface PedidoFake {
   detalles: { codigo: string; nombre: string; cantidad: number; precioUnitario: number; subtotal: number }[]
 }
 
+export const VENDEDOR = { correo: 'vendedor@duoc.cl', contrasena: 'vende123' }
 export const ADMIN = { correo: 'admin@duoc.cl', contrasena: 'admin123' }
 
 const estado = {
@@ -101,6 +102,13 @@ export const fakeApi = {
     }
     estado.usuarios.push(u)
     return u
+  },
+
+  agregarVendedor(datos: Partial<UsuarioFake> = {}): UsuarioFake {
+    return fakeApi.agregarCliente({
+      run: '222222222', nombre: 'Vera', apellidos: 'Vendedora', correo: VENDEDOR.correo,
+      contrasena: VENDEDOR.contrasena, rol: 'VENDEDOR', ...datos,
+    })
   },
 
   llamadas(): { metodo: string; ruta: string }[] {

@@ -1,4 +1,11 @@
-export type UserRole = "ADMIN" | "CLIENTE";
+export type UserRole = "ADMIN" | "VENDEDOR" | "CLIENTE";
+
+/** Nombre legible de cada rol, para tablas y etiquetas. */
+export const ROLE_LABELS: Record<UserRole, string> = {
+  ADMIN: "Administrador",
+  VENDEDOR: "Vendedor",
+  CLIENTE: "Cliente",
+};
 
 /** Usuario tal como lo entrega la API (nunca incluye la contraseña). */
 export interface User {
